@@ -218,7 +218,8 @@ sub initPlugin {
 
 	# Material Skin: the waveform in place of the progress bar (a block in <prefs>/material-skin/custom.js loads our script)
 	my $mdir = File::Spec->catdir(Slim::Utils::Prefs::dir(), 'material-skin');
-	eval { Plugins::Waveform::MaterialBridge::install($mdir); 1 } or $log->error("Material Skin block not installed: $@");
+	my $version = eval { $class->_pluginDataFor('version') } // '';
+	eval { Plugins::Waveform::MaterialBridge::install($mdir, $version); 1 } or $log->error("Material Skin block not installed: $@");
 
 	# the first step only once LMS has settled after the start
 	_timer(30, sub { $WORKER->rescan if $WORKER });

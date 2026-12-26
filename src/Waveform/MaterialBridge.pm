@@ -11,15 +11,22 @@ use utf8;
 my $START = '// Waveform start';
 my $END   = '// Waveform end';
 
-my $BLOCK = <<"END_BLOCK";
+# the script's URL carries the plugin's version (a new version is fetched at once, not up to an hour later from
+# the browser's cache) and the hour (as before, for a custom.js the browser still has from an older version)
+sub _block {
+	my ($version) = @_;
+	$version = '' unless defined $version && $version =~ /^[\w.\-]+\z/;
+	my $v = length $version ? qq{"$version." + } : '';
+	return <<"END_BLOCK";
 $START
 (function () {
     var script = document.createElement("script");
-    script.src = "/plugins/Waveform/material/waveform-material.js?v=" + Math.floor(Date.now() / 3600000);
+    script.src = "/plugins/Waveform/material/waveform-material.js?v=" + ${v}Math.floor(Date.now() / 3600000);
     document.body.appendChild(script);
 })();
 $END
 END_BLOCK
+}
 
 # Removes only our block (with its trailing newline); without the block the text stays the same.
 # Accepts \r\n. A leftover (start without an end): the marker is removed and, if our function follows
@@ -36,19 +43,19 @@ sub remove_custom_js {
 
 # Our block is at the end of the text, exactly once (calling again does not change the result).
 sub merge_custom_js {
-	my ($text) = @_;
+	my ($text, $version) = @_;
 
 	$text = remove_custom_js($text);
 	$text .= "\n" if length $text && $text !~ /\n\z/;
-	return $text . $BLOCK;
+	return $text . _block($version);
 }
 
 # Writes our block to <prefs>/material-skin/custom.js (creates the folder if needed); the rest of the file is not touched.
 # The file is not written if the text does not change. Throws an exception on an I/O error.
 sub install {
-	my ($dir) = @_;
+	my ($dir, $version) = @_;
 
-	return _rewrite("$dir/custom.js", \&merge_custom_js, 1);
+	return _rewrite("$dir/custom.js", sub { merge_custom_js($_[0], $version) }, 1);
 }
 
 # Removes our block from custom.js (a file that does not exist is not created).

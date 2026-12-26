@@ -22,6 +22,11 @@ my $m = Plugins::Waveform::MaterialBridge::merge_custom_js('');
 is count($m, qr{^// Waveform start$}m), 1, 'empty: start marker once';
 is count($m, qr{^// Waveform end$}m), 1, 'empty: end marker once';
 like $m, qr{/plugins/Waveform/material/waveform-material\.js\?v=" \+ Math\.floor\(Date\.now\(\) / 3600000\)}, 'the block loads the script with an hourly version';
+like Plugins::Waveform::MaterialBridge::merge_custom_js('', '0.6.12.41'), qr{waveform-material\.js\?v=" \+ "0\.6\.12\.41\." \+ Math\.floor\(Date\.now\(\) / 3600000\)},
+	'with the version of the plugin: a new version is fetched at once';
+unlike Plugins::Waveform::MaterialBridge::merge_custom_js('', '1"; alert(1); "'), qr{alert}, 'a strange version is left out';
+is Plugins::Waveform::MaterialBridge::merge_custom_js(Plugins::Waveform::MaterialBridge::merge_custom_js('', '0.6.12.40'), '0.6.12.41'),
+	Plugins::Waveform::MaterialBridge::merge_custom_js('', '0.6.12.41'), 'a new version replaces the block of the old one';
 
 # text that already has a Unified Music block
 my $both = Plugins::Waveform::MaterialBridge::merge_custom_js($um);
