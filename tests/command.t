@@ -20,10 +20,11 @@ is_deeply $it, { file => '/m/a.dsf', url => 'file:///m/a.dsf', mtime => 5, size 
 is $C->can('item')->(url => 'file:///m/a.flac#1-2', type => 'wvpx'), undef, 'DSD WavPack is not supported';
 is $C->can('item')->(url => 'file:///m/a.wma'), undef, 'unsupported extension';
 is $C->can('item')->(url => 'file:///m/a.m4a#1-2', type => 'alc')->{type}, 'alc', 'the library type wins';
+ok scalar(grep { $_ eq 'alcx' } $C->can('types')->({ faad => '/x' })), 'alcx (ALAC that LMS calls so) is computed';
 
 # the types depend on the programs found
 my @all = $C->can('types')->({ faad => 1, mac => 1, wvunpack => 1 });
-is scalar @all, 13, 'all types';
+is scalar @all, 15, 'all types (alcx and mp4x included)';
 my @some = $C->can('types')->({ mac => 1 });
 ok !(grep { $_ eq 'alc' || $_ eq 'wvp' } @some), 'without faad and wvunpack';
 ok((grep { $_ eq 'ape' } @some), 'ape with mac');
@@ -33,6 +34,7 @@ my %dec = (faad => '/b/faad', mac => '/b/mac', wvunpack => '/b/wvunpack');
 my %b = (out => '/o.json', sox => '/b/sox', perl => 'perl', root => '/p', decoders => \%dec);
 like $C->can('build')->(%b, item => { file => '/m/a.m4a', type => 'alc', start => 10, end => 20 }),
 	qr{^'/b/faad' '-q' '-w' '-f' '1' '/m/a.m4a' \| '/b/sox' '-V1' '-D' '--ignore-length' '-t' 'wav' '-' '-t' 'wav' .* 'trim' '10' '=20' \| }, 'ALAC: faad | sox (cue part through trim)';
+like $C->can('build')->(%b, item => { file => '/m/b.m4a', type => 'alcx' }), qr{^'/b/faad' '-q' '-w' '-f' '1' '/m/b.m4a' \| '/b/sox' }, 'alcx: faad | sox, as ALAC';
 like $C->can('build')->(%b, item => { file => '/m/a.ape', type => 'ape' }), qr{^'/b/mac' '/m/a.ape' '-' '-d' \| '/b/sox' '-V1' '-D' '--ignore-length'}, 'APE: mac';
 like $C->can('build')->(%b, item => { file => '/m/a.wv', type => 'wvp' }), qr{^'/b/wvunpack' '/m/a.wv' '-wq' '-o' '-' \| }, 'WavPack: wvunpack';
 like $C->can('build')->(%b, item => { file => '/m/a.dsf', type => 'dsf' }), qr{'-c' '2' '-' 'rate' '-m' '88200' 'sinc' '-24k' \| }, 'DSD: to PCM 88.2 kHz up to 24 kHz';

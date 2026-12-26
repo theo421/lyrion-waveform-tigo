@@ -19,8 +19,8 @@ use File::Basename ();
 use File::Spec ();
 use JSON::PP ();
 
-my %LOSSLESS = map { $_ => 1 } qw(flc alc wav aif pcm ape wvp dsf dff);
-my %LOSSY    = map { $_ => 1 } qw(mp3 aac mp4 ogg ops wma);
+my %LOSSLESS = map { $_ => 1 } qw(flc alc alcx wav aif pcm ape wvp dsf dff);
+my %LOSSY    = map { $_ => 1 } qw(mp3 aac mp4 mp4x ogg ops wma);
 
 sub _num { my $v = shift; return defined $v && !ref $v && $v =~ /^\s*[-+]?(?:\d+\.?\d*|\.\d+)\s*$/ ? $v + 0 : undef }
 sub _on  { my $v = shift; return defined $v && !ref $v && ("$v" eq '1' || lc "$v" eq 'true') ? 1 : 0 }

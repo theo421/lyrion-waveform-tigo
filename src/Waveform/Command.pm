@@ -24,9 +24,10 @@ use constant DSD_RATE => 88200;    # DSD -> PCM for the dynamic range (and then 
 
 # LMS content_type -> pass (0: PCM, 1: DSD).
 our %TYPES = (flc => 0, mp3 => 0, wav => 0, aif => 0, ogg => 0, ops => 0, dsf => 1, dff => 1,
-	alc => 0, mp4 => 0, aac => 0, ape => 0, wvp => 0);
+	alc => 0, alcx => 0, mp4 => 0, mp4x => 0, aac => 0, ape => 0, wvp => 0);
 # types sox does not read: the program (from LMS Bin) that decodes them to WAV on stdout
-our %DECODER = (alc => 'faad', mp4 => 'faad', aac => 'faad', ape => 'mac', wvp => 'wvunpack');
+# alcx and mp4x: what LMS calls some ALAC and AAC files in MP4 (its convert.conf decodes them with faad, as alc and mp4)
+our %DECODER = (alc => 'faad', alcx => 'faad', mp4 => 'faad', mp4x => 'faad', aac => 'faad', ape => 'mac', wvp => 'wvunpack');
 # types sox is told explicitly (-t) instead of guessing from the file
 my %SOX_TYPE = (flc => 'flac', mp3 => 'mp3');
 my %EXT = (flac => 'flc', flc => 'flc', mp3 => 'mp3', wav => 'wav', aif => 'aif', aiff => 'aif',

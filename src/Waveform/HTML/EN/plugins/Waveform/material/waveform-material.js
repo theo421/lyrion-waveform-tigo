@@ -1439,7 +1439,7 @@
     // in the format line: outlined, as Material's own mark there (transcoding)
     var LINE_ICONS = { ok: "\ue92d", info: "\ue88f", warn: "\uf083", error: "\ue001" };
 
-    var FORMATS = { flc: "FLAC", alc: "ALAC", wav: "WAV", aif: "AIFF", pcm: "PCM", mp3: "MP3", aac: "AAC", mp4: "AAC", ogg: "Ogg Vorbis",
+    var FORMATS = { flc: "FLAC", alc: "ALAC", alcx: "ALAC", mp4x: "AAC", wav: "WAV", aif: "AIFF", pcm: "PCM", mp3: "MP3", aac: "AAC", mp4: "AAC", ogg: "Ogg Vorbis",
         ops: "Opus", ogf: "Ogg FLAC", wma: "WMA", ape: "APE", wvp: "WavPack", dsf: "DSF", dff: "DFF" };
 
     function fmtFormat(f) {
@@ -1484,7 +1484,7 @@
     }
 
     // lossy formats have no bit depth (Lyrion and SqueezeDSP may still give one)
-    var LOSSY = { mp3: 1, aac: 1, mp4: 1, ogg: 1, ops: 1, wma: 1 };
+    var LOSSY = { mp3: 1, aac: 1, mp4: 1, mp4x: 1, ogg: 1, ops: 1, wma: 1 };
 
     function fmtTech(o) {
         return [fmtFormat(o.format), [o.bits && !LOSSY[o.format] ? o.bits + " bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(" \u00b7 ");
