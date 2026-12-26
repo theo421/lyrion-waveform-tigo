@@ -71,7 +71,7 @@ def build(dest, version):
         if rel == 'install.xml':
             text = re.sub(r'<version>[^<]*</version>', f'<version>{version}</version>', text)
             # questions about WaveformTigo go to its maker, not to the author of Waveform
-            text = re.sub(r'<creator>[^<]*</creator>', '<creator>Theo (based on Waveform by nas963)</creator>', text)
+            text = re.sub(r'<creator>[^<]*</creator>', '<creator>Tigo72 (based on Waveform by nas963)</creator>', text)
         if rel == 'strings.txt':
             text = re.sub(r'(?m)^(PLUGIN_WAVEFORM\n\tEN\t)Waveform\n(\tNL\t)Waveform$', rf'\g<1>{TITLE}\n\g<2>{TITLE}', text)
             if f'\tNL\t{TITLE}\n' not in text:
