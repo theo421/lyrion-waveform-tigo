@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'Waveform'
 NAME = 'WaveformTigo'
 TITLE = 'Waveform Tigo'
-TIGO_REVISION = 29    # the fourth part of the version, after the upstream version
+TIGO_REVISION = 34    # the fourth part of the version, after the upstream version
 TEXT_SUFFIXES = {'.pm', '.txt', '.html', '.js', '.xml', '.css', '.md', '.py', '.t'}
 
 
@@ -39,6 +39,22 @@ def rename(text):
 def upstream_version():
     m = re.search(r'<plugin name="Waveform" version="([\d.]+)"', (ROOT / 'repo.xml').read_text(encoding='utf-8'))
     return m.group(1)
+
+
+def check_template(path):
+    """Every block directive of a Template Toolkit page has its END; LMS shows an empty page otherwise (only server.log says why)."""
+    stack = []
+    text = path.read_text(encoding='utf-8')
+    for m in re.finditer(r'\[%-?\s*(\w+)', text):
+        word, line = m.group(1), text.count('\n', 0, m.start()) + 1
+        if word in ('IF', 'UNLESS', 'FOREACH', 'FOR', 'WHILE', 'WRAPPER', 'BLOCK', 'SWITCH', 'FILTER', 'TRY'):
+            stack.append((word, line))
+        elif word == 'END':
+            if not stack:
+                raise SystemExit(f'{path}: line {line}: END without a block')
+            stack.pop()
+    if stack:
+        raise SystemExit(f'{path}: line {stack[-1][1]}: {stack[-1][0]} without END')
 
 
 def build(dest, version):
@@ -59,6 +75,8 @@ def build(dest, version):
             if f'\tNL\t{TITLE}\n' not in text:
                 raise SystemExit('strings.txt: plugin name not set')
         out.write_text(text, encoding='utf-8')
+    for page in sorted(dest.rglob('*.html')):
+        check_template(page)
     if f'<version>{version}</version>' not in (dest / 'install.xml').read_text(encoding='utf-8'):
         raise SystemExit('install.xml: version not set')
 

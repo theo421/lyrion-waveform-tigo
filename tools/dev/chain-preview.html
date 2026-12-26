@@ -4,10 +4,12 @@
 @font-face { font-family: 'Material Icons'; src: url(material-assets/MaterialIcons.ttf) format('truetype'); }
 :root { --primary-color:#4a8fd8; --active-color:#4a8fd8; --accent-color:#4a8fd8; --highlight-rgb:74,143,216; --color-mix-supported:1; }
 html, body { margin:0; height:100%; }
-.np-tech { position:absolute; bottom:40px; width:100%; text-align:center; font-size:13px; }
+.np-tech { position:absolute; bottom:60px; width:100%; text-align:center; font-size:13px; }
+.pbar { position:absolute; bottom:20px; left:40px; right:40px; height:20px; }
+.mfi { font-family:'Material Icons'; font-style:normal; font-size:1.15em; vertical-align:-0.2em; }
 </style></head><body>
 <div data-app="true" class="application theme--dark" id="app" style="position:absolute;inset:0;background:#2a2a2a">
-<div class="np-tech" id="tech">ALAC, 16 bit, 44,1 kHz · 15 van 26</div>
+<div class="np-tech" id="tech"><obj class="mfi">&#xeaf2;</obj> 1342kb/s, 24bit, 44.1kHz, flc · 15 van 26</div>
 <div class="pbar"><div class="value" style="background:#4a8fd8"></div></div>
 <!-- Material's own box "transcoding", with its own markup (info-dialog.js), for comparison -->
 <div id="mat" class="v-dialog__content v-dialog__content--active" style="display:none">
@@ -25,13 +27,22 @@ const CHAIN = { player:{name:"DENON-3312 [UPnP]", id:"bb:bb:cd:24:65:26", model_
   stream:{format:"flc", rate:44100, bits:16, bits_dsp:24, bitrate:1342000, bitrate_measured:1342000, transcoded:1},
   bridge:{type:"upnp", friendly_name:"DENON:[AVR-3312]", mode:"flc,r:44100,s:24,flow", volume_on_play:"1"},
   amp:{ok:1, power:"ON", input:"NET/USB", volume_db:-46.5, mode:"PURE DIRECT", name:"Denon"},
-  warnings:[ {level:"warn", code:"balance", block:"dsp", args:{balance:3}, ignored: location.hash == "#active" ? 0 : 1} ] };
+  warnings:[ {level:"warn", code:"balance", block:"dsp", args:{balance:3}, ignored: /active/.test(location.hash) ? 0 : 1} ] };
+// #airplay: the AirPlay bridge (ALAC); #native: a player without a bridge (no receiver)
+if (/airplay/.test(location.hash)) { CHAIN.bridge = { type:"airplay", friendly_name:"Denon AVR-3312", alac_encode:"1", volume_mode:"2" }; CHAIN.player.name = "DENON-AVR-3312"; }
+// #note: as the Touch with an MP3 through SqueezeDSP, only a note (ReplayGain off); use with #native
+if (/note/.test(location.hash)) { CHAIN.warnings = [ {level:"info", code:"rg_off", block:"lms", args:{}} ]; CHAIN.dsp.balance = 0; CHAIN.dsp.rg = 0;
+  CHAIN.file = {format:"mp3", rate:44100, bitrate:320000, dr:7}; CHAIN.stream = {format:"mp3", rate:44100, bitrate:320000, transcoded:0}; }
+if (/native/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; CHAIN.player = { name:"Woonkamer", model_name:"Squeezebox Touch", max_rate:96000, volume:40 }; }
+const N = 400, RMS = [], PEAK = [];
+for (let i = 0; i < N; i++) { const v = 0.35 + 0.25 * Math.sin(i / 23) * Math.sin(i / 7) + (i > 330 ? -0.2 : 0); RMS.push(Math.round(Math.max(.03, v) * 1000)); PEAK.push(Math.round(Math.min(1, Math.max(.03, v) * 1.9) * 1000)); }
 const np = { $options:{name:"lms-now-playing"}, playerStatus:{ isplaying:1, current:{ url:"file:///x.m4a", pospc:30, duration:240 }, playlist:{current:1, count:5} },
   $children:[], $store:{ state:{ player:{ id:"bb:bb:cd:24:65:26" } } } };
 var app = { $children:[np] };
 function lmsCommand(p, cmd) {
   if (cmd[1] == "chain") return Promise.resolve({ data:{ result:{ chain: JSON.parse(JSON.stringify(CHAIN)) } } });
-  if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0 } } });
+  if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0, display:"wave", color:"theme" } } });
+  if (cmd[1] == "get") return Promise.resolve({ data:{ result:{ points:N, rms:RMS, peak:PEAK, dr:8, dr_peak:-0.3, album_dr:8 } } });
   return Promise.resolve({ data:{ result:{} } });
 }
 </script>
@@ -39,6 +50,8 @@ function lmsCommand(p, cmd) {
 <script>
 setTimeout(() => {
   if (location.hash == "#material") { document.getElementById("mat").style.display = ""; document.getElementById("matov").style.display = ""; return; }
+  if (/line/.test(location.hash)) return;
+  if (/menu/.test(location.hash)) { const dr = document.querySelector(".wf-dr"); if (dr) dr.click(); return; }
   const dot = document.querySelector(".wf-chain"); if (dot) dot.click();
 }, 1200);
 </script></body></html>

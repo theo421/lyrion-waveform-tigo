@@ -82,12 +82,12 @@
     var TEXTS = { nl: {
         chain: {
             title: "Signaalketen", close: "Sluiten", ok: "alles klopt", ignore: "Negeren", unignore: "Niet meer negeren", ignored: "genegeerd",
-            ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", asking: "bezig met vragen…",
+            ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", note: "opmerking", notes: "opmerkingen", asking: "bezig met vragen…",
             nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
             on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans",
-            width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet",
+            width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", transcodedDsp: "omgezet door SqueezeDSP", reencodedDsp: "opnieuw gecodeerd door SqueezeDSP",
             max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
-            volDevice: "volume op het apparaat", volIgnored: "volume van Lyrion genegeerd", guess: "schatting", measured: "gemeten", dspBits: "volgens SqueezeDSP", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
+            volDevice: "volume op het apparaat", volIgnored: "volume van Lyrion genegeerd", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
             rgModes: ["uit", "nummer", "album", "slim"], volumeModes: ["volume genegeerd", "volume in de brug", "volume op het apparaat"],
             blocks: { file: "Bestand", stream: "Naar de speler", toBridge: "Naar de brug", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
@@ -124,17 +124,17 @@
         silence: "stilte", loudest: "luidste moment", average: "gemiddeld", album: "album", dr: "Dynamisch bereik",
         colorNames: { theme: "themakleur", loudness: "volume", heat: "warmte", dynamics: "dynamiek" },
         form: "Vorm", color: "Kleur", height: "Hoogte", heights: { level: "volume", crest: "dynamiek" }, dyn: "dyn.",
-        reset: "standaard: zoals in de instellingen", menu: "Klik: vorm, kleur en hoogte kiezen",
+        reset: "Standaard", menuTitle: "Golfvorm", menuSub: "Alleen op dit apparaat; de standaard staat in de instellingen van de plugin", menu: "Klik: vorm, kleur en hoogte kiezen",
         resetTip: "Wist de keuzes van dit apparaat; daarna gelden weer de instellingen van de plugin"
     }, en: {
         chain: {
             title: "Signal chain", close: "Close", ok: "all fits", ignore: "Ignore", unignore: "Stop ignoring", ignored: "ignored",
-            ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", asking: "asking…",
+            ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", note: "note", notes: "notes", asking: "asking…",
             nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
             on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance",
-            width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted",
+            width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", transcodedDsp: "converted by SqueezeDSP", reencodedDsp: "encoded again by SqueezeDSP",
             max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
-            volDevice: "volume on the device", volIgnored: "Lyrion's volume ignored", guess: "estimate", measured: "measured", dspBits: "per SqueezeDSP", unreachable: "not reachable", standby: "standby", input: "input",
+            volDevice: "volume on the device", volIgnored: "Lyrion's volume ignored", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", unreachable: "not reachable", standby: "standby", input: "input",
             rgModes: ["off", "track", "album", "smart"], volumeModes: ["volume ignored", "volume in the bridge", "volume on the device"],
             blocks: { file: "File", stream: "To the player", toBridge: "To the bridge", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
@@ -171,7 +171,7 @@
         silence: "silence", loudest: "loudest moment", average: "average", album: "album", dr: "Dynamic range",
         colorNames: { theme: "theme color", loudness: "volume", heat: "heat", dynamics: "dynamics" },
         form: "Form", color: "Color", height: "Height", heights: { level: "volume", crest: "dynamics" }, dyn: "dyn.",
-        reset: "default: as in the settings", menu: "Click: choose form, color and height",
+        reset: "Default", menuTitle: "Waveform", menuSub: "On this device only; the default is in the settings of the plugin", menu: "Click: choose form, color and height",
         resetTip: "Clears the choices of this device; then the settings of the plugin apply again"
     } };
     var T = TEXTS.en;
@@ -191,7 +191,7 @@
     var curWave = null;        // the waveform of the playing track (for the dB under the mouse)
     var curDuration = 0;       // its length in seconds (the time in the tooltip)
     var tipEl = null, tipTimer = null;
-    var menuEl = null;         // the menu of the DR value
+    var menuEl = null, menuTheme = "theme--dark";    // the menu of the DR value
     var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark";
     var queueDr = {};          // track id -> DR (null: none)
     var albumDr = {};          // album id -> album DR (null: none, or not every track measured)
@@ -287,6 +287,8 @@
         }
     }
 
+    // the choices of this device, in a dialog as Material's own: a choice applies at once (the dialog stays open),
+    // a click beside it closes it
     function openMenu(ev) {
         ev.preventDefault();
         ev.stopPropagation();    // the DR value is in the format line and the bottom bar, which have their own clicks
@@ -295,59 +297,65 @@
             return;
         }
         closeChain();
-        var anchor = ev.currentTarget || ev.target;
-        menuEl = document.createElement("div");
-        menuEl.className = "wf-menu";
-        var titleWidth = Math.max(T.form.length, T.color.length, T.height.length) + "ch";    // the colons under each other
+        var d = dialog("wf-chain-root wf-menu-root", closeMenu);
+        menuEl = d.root;
+        menuTheme = d.theme;
+        renderMenu();
+    }
+
+    function renderMenu() {
+        var content = menuEl.querySelector(".v-dialog__content");
+        while (content.firstChild) {
+            content.removeChild(content.firstChild);
+        }
+        var dlg = node("div", "v-dialog v-dialog--active v-dialog--scrollable wf-chain-dialog");
+        dlg.style.width = "460px";
+        var card = node("div", "v-card v-sheet " + menuTheme);
+        var text = node("div", "v-card__text");
+        text.appendChild(node("div", "item-info-header wf-chain-head", T.menuTitle));
+        text.appendChild(node("p", "item-info-text wf-chain-first", T.menuSub));
+        text.appendChild(node("hr", "v-divider " + menuTheme + " wf-chain-divider"));
+        var pick = function (key, v) {
+            setLocal(key, v);
+            tick();
+            renderMenu();
+        };
         function row(title, list, names, cur, key) {
-            var r = document.createElement("div");
-            r.className = "wf-menu-row";
-            var h = document.createElement("span");
-            h.className = "wf-menu-title";
-            h.textContent = title;
-            h.style.width = titleWidth;
-            r.appendChild(h);
-            var colon = document.createElement("span");
-            colon.className = "wf-menu-colon";
-            colon.textContent = ":";
-            r.appendChild(colon);
+            text.appendChild(node("div", "item-info-header", title));
+            var opts = node("p", "item-info-text wf-menu-opts");
             list.forEach(function (v) {
-                var b = document.createElement("span");
-                b.className = "wf-menu-opt" + (v == cur ? " wf-menu-on" : "");
-                b.textContent = names[v];
+                var b = node("button", "wf-menu-opt" + (v == cur ? " wf-menu-on" : ""), names[v]);
+                b.type = "button";
                 b.addEventListener("click", function (e) {
-                    e.preventDefault();
                     e.stopPropagation();
-                    setLocal(key, v);
-                    closeMenu();
-                    tick();
+                    pick(key, v);
                 });
-                r.appendChild(b);
+                opts.appendChild(b);
             });
-            menuEl.appendChild(r);
+            text.appendChild(opts);
         }
         row(T.form, SHAPES, T.names, shape(), DISPLAY_KEY);
         row(T.color, COLORS, T.colorNames, color(), COLOR_KEY);
         row(T.height, HEIGHTS, T.heights, barheight(), HEIGHT_KEY);
-        var reset = document.createElement("div");
-        reset.className = "wf-menu-opt wf-menu-reset";
-        reset.textContent = T.reset;
+        card.appendChild(text);
+        var actions = node("div", "v-card__actions");
+        actions.appendChild(node("div", "spacer"));
+        var reset = node("button", "v-btn v-btn--flat " + menuTheme);
+        reset.type = "button";
         reset.title = T.resetTip;
+        reset.appendChild(node("div", "v-btn__content", T.reset));
         reset.addEventListener("click", function (e) {
-            e.preventDefault();
             e.stopPropagation();
             setLocal(DISPLAY_KEY, null);
             setLocal(COLOR_KEY, null);
             setLocal(HEIGHT_KEY, null);
-            closeMenu();
             tick();
+            renderMenu();
         });
-        menuEl.appendChild(reset);
-        document.body.appendChild(menuEl);
-        var r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 0, top: 0, width: 0 };
-        var mw = menuEl.offsetWidth || 300, mh = menuEl.offsetHeight || 90;
-        menuEl.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.left + r.width / 2 - mw / 2)) + "px";
-        menuEl.style.top = Math.max(8, r.top - mh - 8) + "px";
+        actions.appendChild(reset);
+        card.appendChild(actions);
+        dlg.appendChild(card);
+        content.appendChild(dlg);
     }
 
     function askPref() {
@@ -575,27 +583,19 @@
             ".wf-qdr, .wf-bdr { margin-right: 8px; font-size: 0.85em; font-variant-numeric: tabular-nums; }" +
             ".v-list__tile__title .wf-bdr { margin: 0 0 0 8px; }" +
             ".subtoolbar-title .wf-bdr { margin: 0 0 0 10px; font-size: 0.8em; }" +
-            ".wf-menu { position: fixed; z-index: 1001; padding: 7px 10px; border-radius: 8px; color: #fff;" +
-            " background: rgba(48,48,52,.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);" +
-            " border: 1px solid rgba(255,255,255,.12); box-shadow: 0 4px 18px rgba(0,0,0,.25);" +
-            " font-family: " + MONO + "; font-size: 12px; line-height: 18px; max-width: calc(100vw - 16px); }" +
-            ".wf-menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 3px 0; }" +
-            ".wf-menu-title { display: inline-block; opacity: .65; }" +
-            ".wf-menu-colon { opacity: .65; margin-right: 6px; }" +
-            ".wf-menu-opt { cursor: pointer; padding: 0 7px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); white-space: nowrap;" +
-            " font-size: 11px; line-height: 17px; }" +
-            ".wf-menu-opt:hover { background: rgba(255,255,255,.12); }" +
-            ".wf-menu-on { background: rgba(255,255,255,.26); border-color: rgba(255,255,255,.5); }" +
-            ".wf-menu-reset { display: inline-block; margin-top: 5px; opacity: .85; }" +
+            ".wf-menu-opts { display: flex; flex-wrap: wrap; gap: 6px; }" +
+            ".wf-menu-opt { cursor: pointer; padding: 0 12px; height: 28px; border-radius: 14px; border: 1px solid rgba(128,128,128,.45);" +
+            " color: inherit; background: transparent; font: inherit; font-size: var(--small-font-size, 13px); white-space: nowrap; }" +
+            ".wf-menu-opt:hover { background: rgba(128,128,128,.15); }" +
+            ".wf-menu-on, .wf-menu-on:hover { background: var(--active-color, #2196f3); border-color: var(--active-color, #2196f3); color: #fff; }" +
             ".wf-chain { cursor: pointer; font-family: 'Material Icons'; font-size: 1.15em; vertical-align: -0.2em; margin-left: 6px; }" +
-            ".wf-chain-ok { color: #66bb6a; } .wf-chain-info { color: #66bb6a; } .wf-chain-warn { color: #ffa726; } .wf-chain-error { color: #ef5350; }" +
             ".wf-chain-root .v-overlay { z-index: 1001; } .wf-chain-root .v-dialog__content { z-index: 1002; }" +
             ".wf-chain-dialog { max-width: calc(100vw - 32px); }" +
             ".wf-chain-first { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }" +
             ".wf-chain-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 13px;" +
             " font-size: var(--small-font-size, 13px); white-space: nowrap; margin-left: auto; }" +
             ".wf-chip-icon { font-size: 18px; }" +
-            ".wf-chip-short { display: none; }" +
+            ".wf-chip-short { display: none; } .wf-chip-short:empty { display: none !important; }" +
             "@media (max-width: 480px) { .wf-chip-long { display: none; } .wf-chip-short { display: inline; } .wf-chain-chip { padding: 0 10px; } }" +
             ".wf-step-head { display: flex; align-items: center; gap: 6px; }" +
             ".wf-chain-divider { margin: 0 0 16px; }" +
@@ -608,6 +608,8 @@
             ".wf-step.wf-st-error .wf-step-icon { color: #ef5350; background: rgba(239,83,80,.15); }" +
             ".wf-step-main { flex: 1; min-width: 0; padding-top: 1px; }" +
             ".wf-step-main .item-info-text { margin-bottom: 14px; }" +
+            ".wf-step-main .wf-heard { display: flex; align-items: center; gap: 5px; margin: -10px 0 14px; font-size: var(--small-font-size, 12px); opacity: .7; }" +
+            ".wf-heard-icon { font-size: 15px; }" +
             ".wf-step-status { font-size: 18px; }" +
             ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
             ".wf-chain-own-colors .v-card { background: #303030; color: #edece7; } .wf-chain-own-colors .item-info-header { color: #90caf9; }" +
@@ -1315,7 +1317,7 @@
 
     function chainLevel() {
         var w = activeWarnings()[0];
-        return w && "info" != w.level ? w.level : "ok";
+        return w ? w.level : "ok";
     }
 
     // a kind of warning ignored for this player, or no longer (kept on the server)
@@ -1353,7 +1355,7 @@
             if (el.parentNode !== t) {
                 t.appendChild(el);
             }
-            var lv = chainLevel(), text = ICONS[lv];
+            var lv = chainLevel(), text = LINE_ICONS[lv];
             var first = activeWarnings()[0];
             var tip = T.chain.title + ": " + ("ok" == lv ? T.chain.ok : warnText(first).text);
             if (el.textContent != text) {
@@ -1381,39 +1383,42 @@
             closeChain();
             return;
         }
+        var d = dialog("wf-chain-root", closeChain);
+        chainEl = d.root;
+        chainTheme = d.theme;
+        renderChain();
+        chainAsked = 0;    // fresh data (and the receiver's status) while it is open
+    }
+
+    // an empty dialog as Material's own: its Vuetify markup inside the app (so the theme applies), with the overlay.
+    // A click beside it closes it; Vuetify gives the content pointer-events: none, so that click lands on the overlay.
+    // Only when it also started outside, so selecting text and letting go beside it does not close it
+    function dialog(cls, onClose) {
         var appEl = document.querySelector("[data-app]") || document.querySelector(".application") || document.querySelector(".v-application");
-        chainTheme = appEl && appEl.classList && appEl.classList.contains("theme--light") ? "theme--light" : "theme--dark";
-        chainEl = document.createElement("div");
-        chainEl.className = "wf-chain-root";
-        chainEl.appendChild(node("div", "v-overlay v-overlay--active"));
+        var theme = appEl && appEl.classList && appEl.classList.contains("theme--light") ? "theme--light" : "theme--dark";
+        var root = node("div", cls + (appEl ? "" : " wf-chain-own-colors"));
+        root.appendChild(node("div", "v-overlay v-overlay--active"));
         var content = node("div", "v-dialog__content v-dialog__content--active");
-        chainEl.appendChild(content);
-        // a click beside the dialog closes it, as Material's own dialogs do; Vuetify gives the content
-        // pointer-events: none, so the click lands on the overlay. Only when it also started outside,
-        // so selecting text in the dialog and letting go beside it does not close it
+        root.appendChild(content);
         var downOutside = false;
         var outside = function (e) {
             return !(e.target.closest && e.target.closest(".v-dialog"));
         };
-        chainEl.addEventListener("mousedown", function (e) {
+        root.addEventListener("mousedown", function (e) {
             downOutside = outside(e);
         });
-        chainEl.addEventListener("touchstart", function (e) {
+        root.addEventListener("touchstart", function (e) {
             downOutside = outside(e);
         }, { passive: true });
-        chainEl.addEventListener("click", function (e) {
+        root.addEventListener("click", function (e) {
             if (downOutside && outside(e)) {
                 e.preventDefault();
                 e.stopPropagation();
-                closeChain();
+                onClose();
             }
         });
-        if (!appEl) {
-            chainEl.className += " wf-chain-own-colors";
-        }
-        (appEl || document.body).appendChild(chainEl);
-        renderChain();
-        chainAsked = 0;    // fresh data (and the receiver's status) while it is open
+        (appEl || document.body).appendChild(root);
+        return { root: root, content: content, theme: theme };
     }
 
     function node(tag, cls, text) {
@@ -1428,8 +1433,11 @@
     }
 
     // Material Icons (Material Skin loads the font): status and the steps of the chain
-    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd",
+    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd", heard: "\ue310",
         file: "\ue030", lms: "\ue875", dsp: "\ue429", stream: "\ue8d4", player: "\ue32d", airplay: "\ue055", upnp: "\ue307", amp: "\ue049" };
+
+    // in the format line: outlined, as Material's own mark there (transcoding)
+    var LINE_ICONS = { ok: "\ue92d", info: "\ue88f", warn: "\uf083", error: "\ue001" };
 
     var FORMATS = { flc: "FLAC", alc: "ALAC", wav: "WAV", aif: "AIFF", pcm: "PCM", mp3: "MP3", aac: "AAC", mp4: "AAC", ogg: "Ogg Vorbis",
         ops: "Opus", ogf: "Ogg FLAC", wma: "WMA", ape: "APE", wvp: "WavPack", dsf: "DSF", dff: "DFF" };
@@ -1458,7 +1466,7 @@
         return b > 0 ? Math.round(b > 10000 ? b / 1000 : b) + " kb/s" : "";
     }
 
-    // the bridge's <mode> in words: "flc,r:44100,s:24,flow" -> "FLAC, 24 bit / 44,1 kHz" (flow is said elsewhere)
+    // the bridge's <mode> in words: "flc,r:44100,s:24,flow" -> "FLAC · 24 bit / 44,1 kHz" (flow is said elsewhere)
     function fmtMode(m) {
         var parts = ("" + (m || "auto")).split(","), codec = parts[0].split(":")[0], rate = null, max = false, bits = null;
         parts.slice(1).forEach(function (x) {
@@ -1472,11 +1480,14 @@
         });
         var C = T.chain, name = { auto: C.modeAuto, thru: C.modeThru, flc: "FLAC", pcm: "PCM", wav: "WAV", aif: "AIFF", mp3: "MP3", aac: "AAC" }[codec] || codec;
         var tech = [bits ? bits + " bit" : "", rate ? (max ? C.max + " " : "") + fmtRate(rate) : ""].filter(Boolean).join(" / ");
-        return tech ? name + ", " + tech : name;
+        return tech ? name + " \u00b7 " + tech : name;
     }
 
+    // lossy formats have no bit depth (Lyrion and SqueezeDSP may still give one)
+    var LOSSY = { mp3: 1, aac: 1, mp4: 1, ogg: 1, ops: 1, wma: 1 };
+
     function fmtTech(o) {
-        return [fmtFormat(o.format), [o.bits ? o.bits + " bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(", ");
+        return [fmtFormat(o.format), [o.bits && !LOSSY[o.format] ? o.bits + " bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(" \u00b7 ");
     }
 
     // the text and the advice of a warning, with its values filled in
@@ -1548,7 +1559,10 @@
             var st = { format: s.format, rate: s.rate, bits: s.bits_dsp || s.bits };
             var kb = fmtKbps(s.bitrate_measured || s.bitrate);
             blocks.push({ key: "stream", title: b ? C.blocks.toBridge : C.blocks.stream, lines: [fmtTech(st) + (s.bits_dsp && s.bits_dsp != s.bits ? " (" + C.dspBits + ")" : ""),
-                kb ? kb + (s.bitrate_measured ? " (" + C.measured + ")" : s.bitrate_guess ? " (" + C.guess + ")" : "") : null, s.transcoded ? C.transcoded : C.unchanged, route] });
+                kb ? kb + (s.bitrate_measured ? " (" + C.measured + ")" : s.bitrate_guess ? " (" + C.guess + ")" : "") : null,
+                // SqueezeDSP decodes every track and encodes it again (its rule mp3-mp3: lame --decode | SqueezeDSP --formatout=MP3),
+                // also when Lyrion calls it not converted because the format stays the same
+                through ? (s.transcoded ? C.transcodedDsp : C.reencodedDsp) : s.transcoded ? C.transcoded : C.unchanged, through ? null : route] });
         }
         if (!b) {
             blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null] });
@@ -1599,7 +1613,41 @@
             bk.warnings = (c.warnings || []).filter(function (w) { return blockOf(w) == bk.key; });
             bk.icon = "bridge" == bk.key ? ICONS[b && "airplay" == b.type ? "airplay" : "upnp"] : "device" == bk.key ? ICONS.player : ICONS[bk.key];
         });
+        if (blocks.length > 1) {
+            blocks[blocks.length - 1].heard = heard(c);
+        }
         return blocks;
+    }
+
+    // what the last step gets: the stream, or what the bridge makes of it
+    function heard(c) {
+        var s = c.stream || {}, b = c.bridge;
+        if (!s.format) {
+            return null;
+        }
+        var o = { format: s.format, rate: +s.rate, bits: +(s.bits_dsp || s.bits) }, kb = null;
+        if (!b) {
+            kb = fmtKbps(s.bitrate_measured || s.bitrate);
+        } else if ("airplay" == b.type) {
+            o = { format: "1" == b.alac_encode ? "alc" : "pcm", rate: 44100, bits: 16 };
+        } else {
+            var parts = ("" + (b.mode || "thru")).split(","), codec = parts[0].split(":")[0];
+            if ({ flc: 1, pcm: 1, wav: 1, aif: 1, mp3: 1, aac: 1 }[codec]) {
+                o.format = codec;
+            }
+            parts.slice(1).forEach(function (x) {
+                var r = /^r:(-?)(\d+)$/.exec(x), z = /^s:(\d+)$/.exec(x);
+                if (r) {
+                    o.rate = "-" == r[1] && o.rate ? Math.min(o.rate, +r[2]) : +r[2];
+                } else if (z && "mp3" != o.format && "aac" != o.format) {
+                    o.bits = +z[1];
+                }
+            });
+        }
+        if ("pcm" == o.format || "wav" == o.format || "aif" == o.format) {
+            kb = fmtKbps(o.rate * o.bits * 2);
+        }
+        return fmtTech(o) + (kb ? " \u00b7 " + kb : "");
     }
 
     function renderChain() {
@@ -1632,13 +1680,14 @@
         var head = node("div", "item-info-header wf-chain-head", C.title);
         text.appendChild(head);
         var lv = c ? chainLevel() : "ok";
-        var n = c ? activeWarnings().filter(function (w) { return "info" != w.level; }).length : 0;
+        var act = c ? activeWarnings() : [], n = act.filter(function (w) { return "info" != w.level; }).length, notes = act.length - n;
         var first = node("p", "item-info-text wf-chain-first");
         first.appendChild(node("span", "", c && c.player ? c.player.name : ""));
         var chip = node("span", "wf-chain-chip wf-st-" + (c ? lv : "info"));
         chip.appendChild(node("span", "mfi wf-chip-icon", ICONS[c ? lv : "info"]));
-        chip.appendChild(node("span", "wf-chip-long", !c ? C.asking : n ? n + " " + (1 == n ? C.warning : C.warnings) : C.ok));
-        chip.appendChild(node("span", "wf-chip-short", !c ? "\u2026" : n ? "" + n : "\u2713"));
+        chip.appendChild(node("span", "wf-chip-long", !c ? C.asking : n ? n + " " + (1 == n ? C.warning : C.warnings)
+            : notes ? notes + " " + (1 == notes ? C.note : C.notes) : C.ok));
+        chip.appendChild(node("span", "wf-chip-short", !c ? "\u2026" : n ? "" + n : notes ? "" + notes : ""));    // ok: the icon says it
         first.appendChild(chip);
         text.appendChild(first);
         text.appendChild(node("hr", "v-divider " + chainTheme + " wf-chain-divider"));
@@ -1655,6 +1704,12 @@
                 main.appendChild(h);
                 var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
                 main.appendChild(node("p", "item-info-text", lines.join(" \u00b7 ")));
+                if (bk.heard) {
+                    var hd = node("p", "wf-heard");
+                    hd.appendChild(node("span", "mfi wf-heard-icon", ICONS.heard));
+                    hd.appendChild(node("span", "", C.heard + ": " + bk.heard));
+                    main.appendChild(hd);
+                }
                 step.appendChild(main);
                 text.appendChild(step);
                 var where = main;
@@ -1677,10 +1732,6 @@
             });
         }
         card.appendChild(text);
-        var actions = node("div", "v-card__actions");
-        actions.appendChild(node("div", "spacer"));
-        actions.appendChild(button(C.close, closeChain));
-        card.appendChild(actions);
         dlg.appendChild(card);
         content.appendChild(dlg);
     }
@@ -1833,14 +1884,10 @@
         }
         window.waveformMaterialInstalled = true;
         addStyle();
-        document.addEventListener("click", function (e) {
-            if (menuEl && !(e.target && e.target.closest && e.target.closest(".wf-menu"))) {
-                closeMenu();
-            }
-        });
         document.addEventListener("keydown", function (e) {
-            if ("Escape" == e.key && chainEl) {
+            if ("Escape" == e.key) {
                 closeChain();
+                closeMenu();
             }
         });
         document.addEventListener("mousemove", pointer, { passive: true });

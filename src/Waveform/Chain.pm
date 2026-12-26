@@ -211,7 +211,8 @@ sub gather {
 			$c{route} = !defined $cmd ? ($in eq $out ? 'native' : 'unknown') : $cmd eq '-' ? 'native'
 				: $cmd =~ /\[SqueezeDSP\]/ ? 'squeezedsp' : $cmd =~ /^\s*\[(\w+)\]/ ? $1 : 'other';
 			# Lyrion takes the source's bit depth for a converted stream; SqueezeDSP's rule says what it sends
-			if ($c{route} eq 'squeezedsp' && $cmd =~ /--bitsout=(\d+)/) {
+			# (lossless only: an MP3 or AAC it encodes again has no bit depth)
+			if ($c{route} eq 'squeezedsp' && $out =~ /^(?:flc|pcm|wav|aif|alc)$/ && $cmd =~ /--bitsout=(\d+)/) {
 				$c{stream}{bits_dsp} = $1 + 0;
 			}
 			$c{stream}{bitrate_guess} = 1 if $c{stream}{transcoded};    # Lyrion's estimate for a converted stream
