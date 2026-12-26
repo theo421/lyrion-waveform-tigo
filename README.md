@@ -2,8 +2,10 @@
 
 **An unofficial variant of [Waveform](https://github.com/nas963/lyrion-waveform) by nas963**, with more display choices and an
 optional overview of the signal chain. All the scanning, the waveforms and the DR values are Waveform's work; WaveformTigo adds
-to what Material Skin shows. It is GPL-2.0, as Waveform is. Questions and bugs about WaveformTigo go to the
-[issues of this repository](https://github.com/theo421/lyrion-waveform-tigo/issues), not to nas963.
+to what Material Skin shows. It is GPL-2.0, as Waveform is.
+
+WaveformTigo was made for personal use, and there is no support for it. Anyone may use it, as it is. Please do not ask nas963
+about it: Waveform itself is supported in its [forum thread](https://forums.lyrion.org/forum/user-forums/3rd-party-software/1844521-announce-waveform-waveforms-and-dynamic-range-dr-in-material-skin).
 
 Install it **instead of** Waveform, not next to it: both use the same commands. The plugin is in the zip of each
 [release](https://github.com/theo421/lyrion-waveform-tigo/releases); put its folder `WaveformTigo` in the `Plugins` folder of the
