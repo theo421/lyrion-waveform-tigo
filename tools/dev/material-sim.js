@@ -9,6 +9,7 @@ function ctx2d() {
     if (a.some(x => typeof x === 'number' && !isFinite(x))) throw new Error('non-finite arg to ' + k + ': ' + a); } : undefined),
     set: (t, k, v) => { if (k === 'fillStyle' && /NaN|undefined/.test(String(v))) throw new Error('bad fillStyle ' + v); t[k] = v; return true; } });
 }
+const allText = (e) => e ? (e.children && e.children.length ? e.children.map(allText).join(' ') : (e.textContent || '')) : '';
 function el(cls) {
   const e = { className: cls || '', children: [], style: { setProperty() {} }, title: '', textContent: '', parent: null,
     classList: { set: new Set((cls || '').split(' ').filter(Boolean)), contains(c) { return this.set.has(c); }, toggle(c, on) { on ? this.set.add(c) : this.set.delete(c); } },
@@ -185,10 +186,10 @@ const flush = () => new Promise(r => setImmediate(r));
   opts.browsedr = 1; opts.queuedr = 1;
   console.log('next track asked:', asked.some(a => a[1][0] === 'status'), '| wf-next:', !!tech.children.find(c => c.className === 'wf-next'));
   document.onmousemove({ target: pbar, clientX: 103 });
-  document.onmousemove({ target: pbar, clientX: 400 }); console.log('tooltip midden:', body.children.find(c => c.className === 'wf-tip').textContent, '(verwacht dyn. 9,5 dB: piek 3x RMS)');
+  document.onmousemove({ target: pbar, clientX: 400 }); console.log('tooltip midden:', allText(body.children.find(c => c.className === 'wf-tip')), '(verwacht dyn. 9,5 dB: piek 3x RMS)');
   document.onmousemove({ target: pbar, clientX: 103 });
   store['waveform-display'] = 'stereo'; sandbox.__tick(); await flush();
-  document.onmousemove({ target: pbar, clientX: 400 }); console.log('tooltip stereo:', body.children.find(c => c.className === 'wf-tip').textContent);
+  document.onmousemove({ target: pbar, clientX: 400 }); console.log('tooltip stereo:', allText(body.children.find(c => c.className === 'wf-tip')));
   console.log('DR title stereo:', JSON.stringify(tech.children.find(c => c.className === 'wf-dr').title.split('\n')[2]));
   store['waveform-display'] = 'wave'; sandbox.__tick(); await flush();
   if (sandbox.__stereo === 'not_ready') {
@@ -226,9 +227,9 @@ const flush = () => new Promise(r => setImmediate(r));
   console.log('Sluiten-knop weg:', !dlg.querySelectorAll('.v-card__actions').length, '| laatste stap:', dlg.querySelectorAll('.wf-heard').map(h => h.children[1].textContent).join());
   root.onmousedown(ev(overlay)); root.onclick(ev(overlay));
   console.log('klik naast de dialoog: gesloten', !isOpen());
-  console.log('tooltip at the start:', body.children.find(c => c.className === 'wf-tip').textContent);
+  console.log('tooltip at the start:', allText(body.children.find(c => c.className === 'wf-tip')));
   console.log('combinations:', combos, '| draw calls:', JSON.stringify(ops));
-  console.log('tooltip:', tip && tip.textContent, '| live:', lvl && lvl.textContent, '| DR:', tech.children.find(c => c.className === 'wf-dr').textContent);
+  console.log('tooltip:', tip && allText(tip), '| live:', lvl && lvl.textContent, '| DR:', tech.children.find(c => c.className === 'wf-dr').textContent);
   console.log('DR title:', JSON.stringify(tech.children.find(c => c.className === 'wf-dr').title));
   console.log('order in format line:', tech.children.map(c => c.className).join(', '));
   if (warns.length) { console.log('WARNINGS:\n' + warns.join('\n')); process.exit(1); }

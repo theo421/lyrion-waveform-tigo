@@ -34,14 +34,24 @@ if (/airplay/.test(location.hash)) { CHAIN.bridge = { type:"airplay", friendly_n
 if (/note/.test(location.hash)) { CHAIN.warnings = [ {level:"info", code:"rg_off", block:"lms", args:{}} ]; CHAIN.dsp.balance = 0; CHAIN.dsp.rg = 0;
   CHAIN.file = {format:"mp3", rate:44100, bitrate:320000, dr:7}; CHAIN.stream = {format:"mp3", rate:44100, bitrate:320000, transcoded:0}; }
 if (/native/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; CHAIN.player = { name:"Woonkamer", model_name:"Squeezebox Touch", max_rate:96000, volume:40 }; }
+// a waveform like music (seeded, the same every time): quiet verses, louder choruses, drum hits, short breaks
 const N = 400, RMS = [], PEAK = [];
-for (let i = 0; i < N; i++) { const v = 0.35 + 0.25 * Math.sin(i / 23) * Math.sin(i / 7) + (i > 330 ? -0.2 : 0); RMS.push(Math.round(Math.max(.03, v) * 1000)); PEAK.push(Math.round(Math.min(1, Math.max(.03, v) * 1.9) * 1000)); }
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < N; i++) {
+  const part = i < 30 ? 0.12 + i / 300 : i < 110 ? 0.22 : i < 160 ? 0.42 : i < 175 ? 0.08 : i < 250 ? 0.25 : i < 320 ? 0.45 : i < 330 ? 0.03 : i < 380 ? 0.4 : 0.4 * (400 - i) / 20;
+  const beat = (i % 4 == 0) ? 1.25 : (i % 4 == 2 ? 1.1 : 0.85);
+  const v = Math.max(0.01, part * beat * (0.8 + 0.4 * rnd()));
+  RMS.push(Math.round(Math.min(1, v) * 1000)); PEAK.push(Math.round(Math.min(1, v * (2.2 + 1.2 * rnd())) * 1000));
+}
 const np = { $options:{name:"lms-now-playing"}, playerStatus:{ isplaying:1, current:{ url:"file:///x.m4a", pospc:30, duration:240 }, playlist:{current:1, count:5} },
   $children:[], $store:{ state:{ player:{ id:"bb:bb:cd:24:65:26" } } } };
 var app = { $children:[np] };
 function lmsCommand(p, cmd) {
   if (cmd[1] == "chain") return Promise.resolve({ data:{ result:{ chain: JSON.parse(JSON.stringify(CHAIN)) } } });
-  if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0, display:"wave", color:"theme" } } });
+  if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0, display: /skyline/.test(location.hash) ? "bottom" : /stereo/.test(location.hash) ? "stereo" : "wave", color:"theme", hoverdb:1, usestereo:1,
+    layers: /peak/.test(location.hash) ? "peakrms" : "rms" } } });
+  if (cmd[1] == "get" && cmd[0] == "wavestereo" && /stereo/.test(location.hash)) return Promise.resolve({ data:{ result:{ points:N, stereo:1, rms:RMS, peak:PEAK, dr:8,
+    rms_l:RMS.map(v => Math.round(v * 0.96)), rms_r:RMS.map(v => Math.round(v * 0.9)), peak_l:PEAK, peak_r:PEAK.map(v => Math.round(v * 0.92)), corr:RMS.map((v, i) => 520 + (i % 7) * 20) } } });
   if (cmd[1] == "get") return Promise.resolve({ data:{ result:{ points:N, rms:RMS, peak:PEAK, dr:8, dr_peak:-0.3, album_dr:8 } } });
   return Promise.resolve({ data:{ result:{} } });
 }
@@ -50,6 +60,8 @@ function lmsCommand(p, cmd) {
 <script>
 setTimeout(() => {
   if (location.hash == "#material") { document.getElementById("mat").style.display = ""; document.getElementById("matov").style.display = ""; return; }
+  if (/tip/.test(location.hash)) { const b = document.querySelector(".pbar"), r = b.getBoundingClientRect(); const x = r.left + r.width * (/edge/.test(location.hash) ? 0.97 : 0.62);
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: r.top + 5, bubbles: true })); b.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: r.top + 5, bubbles: true })); return; }
   if (/line/.test(location.hash)) return;
   if (/menu/.test(location.hash)) { const dr = document.querySelector(".wf-dr"); if (dr) dr.click(); return; }
   const dot = document.querySelector(".wf-chain"); if (dot) dot.click();

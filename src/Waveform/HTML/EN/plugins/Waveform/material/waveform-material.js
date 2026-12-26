@@ -49,6 +49,8 @@
     var RETRY_LIMIT = 75;      // ... about 3.5 minutes in all
     var CACHE = 20;            // waveforms kept in memory
     var BAR_PX = 5;            // step between bars (bar 3 px, gap 2 px)
+    var MIN_BARS = 120;        // a narrow screen (a phone) gets at least this many, down to a step of BAR_MIN_PX
+    var BAR_MIN_PX = 2.5;      // (drawn on the screen's own pixels: 3 to a point on an iPhone)
     var STRIP_PX = 2;          // step of the strips
     var STRIP_H = 10;          // height of the strips
     var DB_RANGE = 60;         // dB scale: 0 .. -60 dBFS (the values are 0..1000 of full scale)
@@ -84,7 +86,7 @@
             title: "Signaalketen", close: "Sluiten", ok: "alles klopt", ignore: "Negeren", unignore: "Niet meer negeren", ignored: "genegeerd",
             ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", note: "opmerking", notes: "opmerkingen", asking: "bezig met vragen…",
             nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
-            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans",
+            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker",
             width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", transcodedDsp: "omgezet door SqueezeDSP", reencodedDsp: "opnieuw gecodeerd door SqueezeDSP",
             max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
             volDevice: "volume op het apparaat", volIgnored: "volume van Lyrion genegeerd", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
@@ -97,7 +99,7 @@
                 rg_off: ["ReplayGain staat uit, in Lyrion en in SqueezeDSP.", "Wil je gelijke luidheid tussen nummers, zet het dan aan in SqueezeDSP of bij de speler (Audio → Volumeaanpassing)."],
                 dsp_bypass: ["De stream gaat door SqueezeDSP terwijl de DSP uit staat: hij wordt alleen omgezet.", "Zet de DSP aan, of haal de speler uit SqueezeDSP."],
                 dsp_skipped: ["Dit nummer gaat buiten SqueezeDSP om: Lyrion kiest zijn eigen regel {from} \u2192 {to}. Room EQ, filters en de ReplayGain van SqueezeDSP gelden dus niet.", "Zet in Lyrion bij Instellingen \u2192 Geavanceerd \u2192 Bestandstypen de regel {from} \u2192 {to} uit; dan neemt Lyrion die van SqueezeDSP (naar FLAC)."],
-                balance: ["De balans in SqueezeDSP staat op {balance}.", "Zet hem op 0, tenzij dat zo bedoeld is."],
+                balance: ["De balans in SqueezeDSP staat op {bal}: het {side} kanaal is {abs} zachter.", "Als dat geen bewuste keuze is, zet de balans dan op 0."],
                 lossy: ["Een verliesvrij bestand ({from}) wordt als {to} verstuurd.", "Kijk bij de speler naar Bitrate-beperking (Audio) en naar de formaten van de brug."],
                 rate_down: ["De samplefrequentie gaat omlaag: {from} → {to}.", "De speler, de brug of een instelling (bitrate-beperking, SqueezeDSP) kan niet hoger."],
                 bits_down: ["De bitdiepte gaat omlaag: {from} → {to} bit.", ""],
@@ -119,7 +121,7 @@
         },
         names: { wave: "golfvorm", bottom: "skyline", contour: "contour", stereo: "stereo", strip: "vlakke strook",
             bar: "voortgangsbalk" },
-        measured: { stereo: "gemeten in stereo (WaveformStereo)", mono: "gemeten in mono (Waveform)" }, corr: "corr.",
+        measured: { stereo: "gemeten in stereo (WaveformStereo)", mono: "gemeten in mono (Waveform)" }, corr: "corr. L/R",
         avg: "gem.", peak: "piek",
         level: "Niveau op dit moment (gemiddeld, dBFS van het bestand)", comma: true,
         silence: "stilte", loudest: "luidste moment", average: "gemiddeld", album: "album", dr: "Dynamisch bereik",
@@ -132,7 +134,7 @@
             title: "Signal chain", close: "Close", ok: "all fits", ignore: "Ignore", unignore: "Stop ignoring", ignored: "ignored",
             ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", note: "note", notes: "notes", asking: "asking…",
             nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
-            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance",
+            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left",
             width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", transcodedDsp: "converted by SqueezeDSP", reencodedDsp: "encoded again by SqueezeDSP",
             max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
             volDevice: "volume on the device", volIgnored: "Lyrion's volume ignored", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", unreachable: "not reachable", standby: "standby", input: "input",
@@ -145,7 +147,7 @@
                 rg_off: ["ReplayGain is off, in Lyrion and in SqueezeDSP.", "For the same loudness between tracks, turn it on in SqueezeDSP or for the player (Audio → Volume adjustment)."],
                 dsp_bypass: ["The stream goes through SqueezeDSP while the DSP is off: it is only converted.", "Turn the DSP on, or take the player out of SqueezeDSP."],
                 dsp_skipped: ["This track goes past SqueezeDSP: Lyrion takes its own rule {from} \u2192 {to}. Room EQ, filters and SqueezeDSP's ReplayGain do not apply.", "In Lyrion, turn off the rule {from} \u2192 {to} under Settings \u2192 Advanced \u2192 File Types; then Lyrion takes SqueezeDSP's (to FLAC)."],
-                balance: ["The balance in SqueezeDSP is {balance}.", "Set it to 0, unless that is meant."],
+                balance: ["The balance in SqueezeDSP is {bal}: the {side} channel is {abs} softer.", "If that is not a deliberate choice, set the balance to 0."],
                 lossy: ["A lossless file ({from}) is sent as {to}.", "Look at the player's Bitrate limiting (Audio) and at the formats of the bridge."],
                 rate_down: ["The sample rate goes down: {from} → {to}.", "The player, the bridge or a setting (bitrate limiting, SqueezeDSP) cannot go higher."],
                 bits_down: ["The bit depth goes down: {from} → {to} bit.", ""],
@@ -167,7 +169,7 @@
         },
         names: { wave: "waveform", bottom: "skyline", contour: "contour", stereo: "stereo", strip: "flat strip",
             bar: "progress bar" },
-        measured: { stereo: "measured in stereo (WaveformStereo)", mono: "measured in mono (Waveform)" }, corr: "corr.",
+        measured: { stereo: "measured in stereo (WaveformStereo)", mono: "measured in mono (Waveform)" }, corr: "corr. L/R",
         avg: "avg", peak: "peak",
         level: "Level at this moment (average, dBFS of the file)", comma: false,
         silence: "silence", loudest: "loudest moment", average: "average", album: "album", dr: "Dynamic range",
@@ -577,9 +579,19 @@
             ".pbar.wf-on .wf-canvas { display: block; }" +
             ".wf-dr { white-space: nowrap; cursor: pointer; }" +
             ".wf-lvl { white-space: nowrap; font-variant-numeric: tabular-nums; }" +
-            ".wf-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 16px;" +
-            " font-family: " + MONO + ";" +
-            " white-space: nowrap; background: rgba(0,0,0,.85); color: #fff; transform: translateX(-50%); display: none; }" +
+            // Material's own tooltip (Vuetify): its gray and shadow, the corners of its dialogs (4 px); the words in Material's font, the numbers in
+            // the code font, so they stay put while the mouse or finger moves
+            ".wf-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 8px 14px; border-radius: 4px; font-size: 12.5px; line-height: 18px;" +
+            " white-space: nowrap; color: #fff; display: none; background: #616161; font-family: Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;" +
+            " box-shadow: 0 3px 1px -2px rgba(0,0,0,.2), 0 2px 2px 0 rgba(0,0,0,.14), 0 1px 5px 0 rgba(0,0,0,.12); }" +
+            ".wf-tip-head { display: flex; justify-content: space-between; gap: 14px; margin-bottom: 2px; }" +
+            ".wf-tip-mark, .wf-tip-lbl, .wf-tip-u, .wf-tip-ch { color: rgba(255,255,255,.75); }" +
+            ".wf-tip-grid { display: grid; grid-template-columns: auto minmax(6ch, auto) auto; column-gap: 8px; align-items: baseline; }" +
+            ".wf-tip-grid.wf-tip-lr { grid-template-columns: auto minmax(6ch, auto) minmax(6ch, auto) auto; }" +
+            ".wf-tip-lbl { padding-right: 10px; }" +
+            ".wf-tip-n, .wf-tip-ch { text-align: right; } .wf-tip-n { font-family: 'Roboto Mono', " + MONO + "; font-variant-numeric: tabular-nums; }" +
+            ".wf-tip-lr .wf-tip-n + .wf-tip-n, .wf-tip-lr .wf-tip-ch + .wf-tip-ch { padding-left: 14px; }" +
+            ".wf-tip-span { grid-column: 2 / span 2; }" +
             // Material's own time tooltip (Vuetify) stays hidden behind ours; ours shows the time as well
             "body.wf-tip-on .v-tooltip__content { visibility: hidden !important; }" +
             ".wf-qdr, .wf-bdr { margin-right: 8px; font-size: 0.85em; font-variant-numeric: tabular-nums; }" +
@@ -617,14 +629,15 @@
             ".wf-chain-own-colors .v-card { background: #303030; color: #edece7; } .wf-chain-own-colors .item-info-header { color: #90caf9; }" +
             ".wf-chain-own-colors .v-dialog__content { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }" +
             ".wf-chain-own-colors .v-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); }" +
-            ".wf-alert { display: flex; align-items: flex-start; gap: 10px; margin: -6px 0 16px; padding: 8px 8px 8px 12px; border-radius: 4px; border-left: 3px solid;" +
+            // on a narrow screen the button goes under the text (the text keeps at least 14em), not beside it
+            ".wf-alert { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; margin: -6px 0 16px; padding: 8px 8px 8px 12px; border-radius: 4px; border-left: 3px solid;" +
             " font-size: 14px; line-height: 20px; }" +
             ".wf-alert-icon { font-family: 'Material Icons'; font-size: 18px; line-height: 18px; }" +
-            ".wf-alert-text { flex: 1; min-width: 0; }" +
+            ".wf-alert-text { flex: 1 1 14em; min-width: 0; }" +
             ".wf-alert-fix { opacity: .85; margin-top: 2px; }" +
-            ".wf-alert .v-btn { margin: -4px 0 0 4px; flex: 0 0 auto; }" +
+            ".wf-alert .v-btn { margin: -4px 0 -2px auto; flex: 0 0 auto; }" +
             ".wf-alert-ignored { opacity: .55; } .wf-alert-ignored:hover { opacity: .8; }" +
-            ".wf-alert-tag { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: rgba(128,128,128,.25); }" +
+            ".wf-alert-tag { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: rgba(128,128,128,.25); white-space: nowrap; }" +
             ".wf-st-ok.wf-chain-chip { color: #66bb6a; background: rgba(102,187,106,.14); }" +
             ".wf-st-info.wf-chain-chip { background: rgba(128,128,128,.16); }" +
             ".wf-st-warn.wf-chain-chip, .wf-step-status.wf-st-warn { color: #ffa726; } .wf-st-warn.wf-chain-chip { background: rgba(255,167,38,.14); }" +
@@ -743,43 +756,55 @@
         }
     }
 
-    // the highest rms and peak per bar, and the average dynamics (null: silence)
+    // per bar: the rms of all its points together (the root of the mean of the squares: the rms of the longer
+    // stretch, so a short quiet moment still counts), the highest peak, the average dynamics (null: silence)
     function perBar(w, bars, crest) {
         var n = w.rms.length, rms = [], peak = [], cr = [], ch = w.stereo ? { pl: [], pr: [], rl: [], rr: [] } : null;
         for (var i = 0; i < bars; ++i) {
-            var a = Math.floor(i * n / bars), b = Math.max(a + 1, Math.floor((i + 1) * n / bars)), r = 0, p = 0, cs = 0, ck = 0;
+            var a = Math.floor(i * n / bars), b = Math.max(a + 1, Math.floor((i + 1) * n / bars)), r = 0, p = 0, cs = 0, ck = 0, k = 0;
             for (var j = a; j < b && j < n; ++j) {
-                r = Math.max(r, w.rms[j]);
+                r += w.rms[j] * w.rms[j];
+                ++k;
                 p = Math.max(p, w.peak[j]);
                 if (crest && null !== crest[j]) {
                     cs += crest[j];
                     ++ck;
                 }
             }
-            rms.push(r);
+            rms.push(k ? Math.sqrt(r / k) : 0);
             peak.push(p);
             cr.push(ck ? cs / ck : null);
             if (ch) {
-                var pl = 0, pr = 0, rl = 0, rr = 0;
+                var pl = 0, pr = 0, rl = 0, rr = 0, m = 0;
                 for (var q = a; q < b && q < n; ++q) {
                     pl = Math.max(pl, w.peakL[q]);
                     pr = Math.max(pr, w.peakR[q]);
-                    rl = Math.max(rl, w.rmsL[q]);
-                    rr = Math.max(rr, w.rmsR[q]);
+                    rl += w.rmsL[q] * w.rmsL[q];
+                    rr += w.rmsR[q] * w.rmsR[q];
+                    ++m;
                 }
                 ch.pl.push(pl);
                 ch.pr.push(pr);
-                ch.rl.push(rl);
-                ch.rr.push(rr);
+                ch.rl.push(m ? Math.sqrt(rl / m) : 0);
+                ch.rr.push(m ? Math.sqrt(rr / m) : 0);
             }
         }
         return { rms: rms, peak: peak, crest: cr, ch: ch };
     }
 
+    // x and width of bar i on the screen's own pixels (a phone has 2 or 3 to a point: finer bars stay sharp)
+    function barX(i, step, dpr) {
+        return Math.round(i * step * dpr) / dpr;
+    }
+
+    function barW(step, dpr) {
+        return Math.max(1, Math.round(step * 0.6 * dpr)) / dpr;
+    }
+
     function drawBars(g, W, H, v, col, played, playing, o) {
-        var bars = v.rms.length, step = W / bars, bw = Math.max(1, Math.round(step * 0.6));
+        var bars = v.rms.length, step = W / bars, bw = barW(step, o.dpr || 1);
         for (var i = 0; i < bars; ++i) {
-            var x = Math.round(i * step), dim = dimOf(i < played, playing);
+            var x = barX(i, step, o.dpr || 1), dim = dimOf(i < played, playing);
             if (opts.silence && v.rms[i] <= SILENCE_LEVEL) {
                 continue;    // silence: the dotted line of drawMarks
             }
@@ -794,9 +819,9 @@
 
     // stereo: the left channel up from the middle, the right one down; o.lay holds [[up 0..1], [down 0..1], alpha]
     function drawStereo(g, W, H, v, col, played, playing, o) {
-        var bars = v.rms.length, step = W / bars, bw = Math.max(1, Math.round(step * 0.6)), mid = Math.round(H / 2);
+        var bars = v.rms.length, step = W / bars, bw = barW(step, o.dpr || 1), mid = Math.round(H / 2);
         for (var i = 0; i < bars; ++i) {
-            var x = Math.round(i * step), dim = dimOf(i < played, playing);
+            var x = barX(i, step, o.dpr || 1), dim = dimOf(i < played, playing);
             if (opts.silence && v.rms[i] <= SILENCE_LEVEL) {
                 continue;
             }
@@ -958,12 +983,13 @@
         }
         var sh = shape(), strip = "strip" == sh;
         var dpr = window.devicePixelRatio || 1;
-        var bars = strip ? Math.max(40, Math.min(w.rms.length, Math.floor(W / STRIP_PX))) : Math.max(40, Math.floor(W / BAR_PX));
+        var bars = strip ? Math.max(40, Math.min(w.rms.length, Math.floor(W / STRIP_PX)))
+            : Math.max(40, Math.floor(W / Math.min(BAR_PX, Math.max(BAR_MIN_PX, W / MIN_BARS))));
         var played = Math.round(bars * Math.min(100, Math.max(0, pct)) / 100);
         var col = colors(bar);
         // contour and strips follow the position to the pixel, the bars per bar
         var at = "contour" == sh || strip ? Math.round(W * Math.min(100, Math.max(0, pct)) / 100) : played;
-        var o = { shape: sh, color: color(), layers: opts.layers, scale: opts.scale, loud: w.loud, barheight: barheight() };
+        var o = { shape: sh, color: color(), layers: opts.layers, scale: opts.scale, loud: w.loud, barheight: barheight(), dpr: dpr };
         o.max = "peakrms" == o.layers ? w.maxPeak : w.max;
         var crest = crestSeries(w);
         o.dyn = dynRange(w);
@@ -1455,17 +1481,18 @@
 
     function fmtRate(r) {
         r = +r;
-        return r ? (r % 1000 ? fmtNum(r / 1000, 1) : fmtNum(r / 1000, 0)) + " kHz" : "";
+        return r ? (r % 1000 ? fmtNum(r / 1000, 1) : fmtNum(r / 1000, 0)) + "\u00a0kHz" : "";
     }
 
+    // (a number and its unit stay on one line: a no-break space between them)
     function fmtGain(db) {
         db = +db;
-        return (db < 0 ? "−" : db > 0 ? "+" : "") + fmtNum(Math.abs(db), 1) + " dB";
+        return (db < 0 ? "−" : db > 0 ? "+" : "") + fmtNum(Math.abs(db), 1) + "\u00a0dB";
     }
 
     function fmtKbps(b) {
         b = +b;
-        return b > 0 ? Math.round(b > 10000 ? b / 1000 : b) + " kb/s" : "";
+        return b > 0 ? Math.round(b > 10000 ? b / 1000 : b) + "\u00a0kb/s" : "";
     }
 
     // the bridge's <mode> in words: "flc,r:44100,s:24,flow" -> "FLAC · 24 bit / 44,1 kHz" (flow is said elsewhere)
@@ -1481,7 +1508,7 @@
             }
         });
         var C = T.chain, name = { auto: C.modeAuto, thru: C.modeThru, flc: "FLAC", pcm: "PCM", wav: "WAV", aif: "AIFF", mp3: "MP3", aac: "AAC" }[codec] || codec;
-        var tech = [bits ? bits + " bit" : "", rate ? (max ? C.max + " " : "") + fmtRate(rate) : ""].filter(Boolean).join(" / ");
+        var tech = [bits ? bits + "\u00a0bit" : "", rate ? (max ? C.max + " " : "") + fmtRate(rate) : ""].filter(Boolean).join(" / ");
         return tech ? name + " \u00b7 " + tech : name;
     }
 
@@ -1489,17 +1516,23 @@
     var LOSSY = { mp3: 1, aac: 1, mp4: 1, mp4x: 1, ogg: 1, ops: 1, wma: 1 };
 
     function fmtTech(o) {
-        return [fmtFormat(o.format), [o.bits && !LOSSY[o.format] ? o.bits + " bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(" \u00b7 ");
+        return [fmtFormat(o.format), [o.bits && !LOSSY[o.format] ? o.bits + "\u00a0bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(" \u00b7 ");
     }
 
     // the text and the advice of a warning, with its values filled in
     function warnText(w) {
         var a = (w && w.args) || {}, t = T.chain.warn[w && w.code] || [w && w.code, ""];
+        // a value stays on the line of the word before it ("op 3."), and so does the last word ("bedoeld is."):
+        // never one short word alone on the next line
         var fill = function (s) {
-            return ("" + s).replace(/\{(\w+)\}/g, function (m, k) {
+            return ("" + s).replace(/ \{(\w+)\}/g, "\u00a0{$1}").replace(/ (\S+)$/, "\u00a0$1").replace(/\{(\w+)\}/g, function (m, k) {
                 var v = a[k];
-                if (undefined === v || null === v) {
+                if ((undefined === v || null === v) && !("bal" == k || "side" == k || "abs" == k)) {
                     return "?";
+                }
+                if ("bal" == k || "side" == k || "abs" == k) {    // SqueezeDSP: + lowers the right channel, - the left one (its help text)
+                    var b = +a.balance || 0;
+                    return "bal" == k ? fmtGain(b) : "abs" == k ? fmtGain(Math.abs(b)).replace(/^\+/, "") : b > 0 ? T.chain.right : T.chain.left;
                 }
                 if ("from" == k || "to" == k) {
                     return /^\d+$/.test("" + v) ? (+v >= 1000 ? fmtRate(v) : v) : fmtFormat(v);
@@ -1524,7 +1557,7 @@
             lms.push(C.applied + " " + fmtGain(l.rg_applied));
         }
         if (undefined != p.volume && null !== p.volume) {
-            lms.push(C.volume + " " + Math.abs(Math.round(p.volume)) + "%" + (p.volume < 0 ? " (" + C.muted + ")" : ""));
+            lms.push(C.volume + "\u00a0" + Math.abs(Math.round(p.volume)) + "%" + (p.volume < 0 ? " (" + C.muted + ")" : ""));
         }
         blocks.push({ key: "lms", title: "Lyrion", lines: lms });
         if (through) {
@@ -1532,7 +1565,7 @@
             if (d.on) {
                 dl.push(C.rg + ": " + (d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
                 if (d.preamp) {
-                    dl.push("Preamp " + fmtGain(d.preamp));
+                    dl.push("Preamp\u00a0" + fmtGain(d.preamp));
                 }
                 if (d.fir) {
                     dl.push((d.roomeq ? "Room EQ" : "FIR " + d.fir) + (100 != d.fir_strength ? " " + d.fir_strength + "%" : ""));
@@ -1542,16 +1575,16 @@
                 }
                 dl.push("Loudness " + (d.loudness ? C.on + (d.loudness_level ? " (" + d.loudness_level + ")" : "") : C.off));
                 if (d.balance) {
-                    dl.push(C.balance + " " + d.balance);
+                    dl.push(C.balance + "\u00a0" + fmtGain(d.balance));
                 }
                 if (d.width) {
-                    dl.push(C.width + " " + d.width);
+                    dl.push(C.width + "\u00a0" + d.width);
                 }
                 if (d.crossfeed) {
                     dl.push("Crossfeed " + d.crossfeed);
                 }
                 if (d.delay) {
-                    dl.push(C.delay + " " + fmtNum(d.delay, 1) + " ms");
+                    dl.push(C.delay + "\u00a0" + fmtNum(d.delay, 1) + " ms");
                 }
             }
             blocks.push({ key: "dsp", title: "SqueezeDSP", lines: dl });
@@ -1572,7 +1605,7 @@
         if (b) {
             var bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null];
             if ("airplay" == b.type) {
-                bl.push("16 bit / 44,1 kHz".replace(",", T.comma ? "," : "."), "1" == b.alac_encode ? "ALAC" : "PCM",
+                bl.push("16\u00a0bit / 44,1\u00a0kHz".replace(",", T.comma ? "," : "."), "1" == b.alac_encode ? "ALAC" : "PCM",
                     C.volumeModes[b.volume_mode] || null);
             } else {
                 bl.push(fmtMode(b.mode),
@@ -1594,7 +1627,7 @@
                 al.push(C.standby);
             } else {
                 al.push(C.input + " " + (a.input || "?"));
-                al.push(C.volume + " " + (undefined != a.volume_db && null !== a.volume_db ? fmtGain(a.volume_db) : "min") + (a.mute ? " (" + C.muted + ")" : ""));
+                al.push(C.volume + "\u00a0" + (undefined != a.volume_db && null !== a.volume_db ? fmtGain(a.volume_db) : "min") + (a.mute ? " (" + C.muted + ")" : ""));
                 al.push(a.mode || "?");
                 if (!/^(PURE DIRECT|DIRECT)$/.test(a.mode || "")) {
                     al.push("MultEQ " + (a.multeq || "?"), "Dyn. EQ " + (a.dyneq || "?"), "Dyn. Vol " + (a.dynvol || "?"));
@@ -1773,30 +1806,64 @@
         if (!tipEl) {
             tipEl = document.createElement("div");
             tipEl.className = "wf-tip";
+            // it hangs on the body, outside Material's app: take the app's own font
+            var app = document.querySelector("[data-app]") || document.querySelector(".application") || document.querySelector(".v-application");
+            var font = app && window.getComputedStyle ? window.getComputedStyle(app).fontFamily : "";
+            if (font) {
+                tipEl.style.fontFamily = font;
+            }
             document.body.appendChild(tipEl);
         }
-        var dur = curDuration > 1 ? fmtTime(Math.floor(curDuration * f)) + " · " : "";
+        var dur = curDuration > 1 ? fmtTime(Math.floor(curDuration * f)) : "";
         var m = marks(w, curDuration), mark = "";
         if (opts.loudest && m.loudest >= 0 && Math.abs(i - m.loudest) <= m.half) {
-            mark = " \u00b7 " + T.loudest;
+            mark = T.loudest;
         } else if (opts.silence && m.silence.some(function (r) { return i >= r[0] && i <= r[1]; })) {
-            mark = " \u00b7 " + T.silence;
+            mark = T.silence;
         }
-        var cr = (w.crest || crestSeries(w))[i], dyn = "";
-        if (null != cr) {
-            dyn = " \u00b7 " + T.dyn + " " + fmtDbNum(cr, 1).replace(/^\u2212/, "").replace(" dBFS", " dB");
+        var num = function (v) { return fmtDb(v, 1).replace(" dB", ""); };
+        var cr = (w.crest || crestSeries(w))[i];
+        var stereo = w.stereo && "stereo" == shape();
+        // a small table instead of one long line, in the look of Material's own tooltip: it fits a phone held
+        // upright, the numbers (in the code font) under each other
+        while (tipEl.firstChild) {
+            tipEl.removeChild(tipEl.firstChild);
         }
-        var levels = fmtDb(w.rms[i], 1) + " " + T.avg + " \u00b7 " + fmtDb(w.peak[i], 1) + " " + T.peak;
-        if (w.stereo && "stereo" == shape()) {
-            var num = function (v) { return fmtDb(v, 1).replace(" dB", ""); };
+        var head = node("div", "wf-tip-head");
+        head.appendChild(node("span", "", dur));
+        if (mark) {
+            head.appendChild(node("span", "wf-tip-mark", mark));
+        }
+        tipEl.appendChild(head);
+        var table = node("div", "wf-tip-grid" + (stereo ? " wf-tip-lr" : ""));
+        var cell = function (text, cls) { table.appendChild(node("span", cls || "", text)); };
+        var dyn = null != cr ? fmtDbNum(cr, 1).replace(/^\u2212/, "").replace(" dBFS", "") : null;
+        if (stereo) {
             var c = (w.corr[i] - 500) / 500;
-            levels = "L " + num(w.rmsL[i]) + " R " + num(w.rmsR[i]) + " dB " + T.avg + " \u00b7 L " + num(w.peakL[i]) + " R " + num(w.peakR[i]) + " dB " + T.peak
-                + " \u00b7 " + T.corr + " " + (c < 0 ? "\u2212" : "") + (T.comma ? Math.abs(c).toFixed(2).replace(".", ",") : Math.abs(c).toFixed(2));
+            cell("");
+            cell("L", "wf-tip-ch");
+            cell("R", "wf-tip-ch");
+            cell("");
+            cell(T.avg, "wf-tip-lbl"); cell(num(w.rmsL[i]), "wf-tip-n"); cell(num(w.rmsR[i]), "wf-tip-n"); cell("dB", "wf-tip-u");
+            cell(T.peak, "wf-tip-lbl"); cell(num(w.peakL[i]), "wf-tip-n"); cell(num(w.peakR[i]), "wf-tip-n"); cell("dB", "wf-tip-u");
+            cell(T.corr, "wf-tip-lbl"); cell((c < 0 ? "\u2212" : "") + (T.comma ? Math.abs(c).toFixed(2).replace(".", ",") : Math.abs(c).toFixed(2)), "wf-tip-n wf-tip-span"); cell("");
+            if (null !== dyn) {
+                cell(T.dyn, "wf-tip-lbl"); cell(dyn, "wf-tip-n wf-tip-span"); cell("dB", "wf-tip-u");
+            }
+        } else {
+            cell(T.avg, "wf-tip-lbl"); cell(num(w.rms[i]), "wf-tip-n"); cell("dB", "wf-tip-u");
+            cell(T.peak, "wf-tip-lbl"); cell(num(w.peak[i]), "wf-tip-n"); cell("dB", "wf-tip-u");
+            if (null !== dyn) {
+                cell(T.dyn, "wf-tip-lbl"); cell(dyn, "wf-tip-n"); cell("dB", "wf-tip-u");
+            }
         }
-        tipEl.textContent = dur + levels + dyn + mark;
-        tipEl.style.left = Math.max(120, Math.min(window.innerWidth - 120, clientX)) + "px";
-        tipEl.style.top = Math.max(0, r.top - 30) + "px";
+        tipEl.appendChild(table);
+        // above the wave, over the finger or the mouse, but never past the edge of the screen
         tipEl.style.display = "block";
+        var tw = tipEl.offsetWidth || 200, th = tipEl.offsetHeight || 70;
+        tipEl.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, clientX - tw / 2)) + "px";
+        tipEl.style.top = (r.top - th - 8 >= 8 ? r.top - th - 8 : r.bottom + 8) + "px";
+
         if (!document.body.classList.contains("wf-tip-on")) {
             document.body.classList.toggle("wf-tip-on", true);
         }
