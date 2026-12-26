@@ -1387,12 +1387,27 @@
         chainEl.className = "wf-chain-root";
         chainEl.appendChild(node("div", "v-overlay v-overlay--active"));
         var content = node("div", "v-dialog__content v-dialog__content--active");
-        content.addEventListener("click", function (e) {
-            if (e.target === content) {
+        chainEl.appendChild(content);
+        // a click beside the dialog closes it, as Material's own dialogs do; Vuetify gives the content
+        // pointer-events: none, so the click lands on the overlay. Only when it also started outside,
+        // so selecting text in the dialog and letting go beside it does not close it
+        var downOutside = false;
+        var outside = function (e) {
+            return !(e.target.closest && e.target.closest(".v-dialog"));
+        };
+        chainEl.addEventListener("mousedown", function (e) {
+            downOutside = outside(e);
+        });
+        chainEl.addEventListener("touchstart", function (e) {
+            downOutside = outside(e);
+        }, { passive: true });
+        chainEl.addEventListener("click", function (e) {
+            if (downOutside && outside(e)) {
+                e.preventDefault();
+                e.stopPropagation();
                 closeChain();
             }
         });
-        chainEl.appendChild(content);
         if (!appEl) {
             chainEl.className += " wf-chain-own-colors";
         }

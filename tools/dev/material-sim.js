@@ -24,7 +24,7 @@ function el(cls) {
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; },
     querySelectorAll(sel) { const out = [], c = sel.replace(/^canvas/, ''); const walk = (n) => { for (const k of n.children || []) {
         if (c[0] === '#' ? k.id === c.slice(1) : (' ' + k.className + ' ').includes(' ' + c.slice(1) + ' ')) out.push(k); walk(k); } }; walk(this); return out; },
-    closest(sel) { let n = this; while (n) { if (sel === '.pbar' && n.className.includes('pbar')) return n; if (sel === '.np-bar' && n.className.includes('np-bar')) return n; n = n.parent; } return null; },
+    closest(sel) { const c = sel.slice(1); let n = this; while (n) { if ((n.className || '').split(' ').includes(c)) return n; n = n.parent; } return null; },
     getBoundingClientRect() { return { left: 100, top: 300, width: 600, height: 40, bottom: 340 }; },
     clientWidth: 600, clientHeight: 40, width: 0, height: 0, getContext: () => ctx2d() };
   return e;
@@ -210,10 +210,18 @@ const flush = () => new Promise(r => setImmediate(r));
   });
   const btns = dlg.querySelectorAll('.v-btn').map(b => b.children[0].textContent);
   console.log('knoppen:', btns.join(', '));
-  content.onclick({ target: dlg });
-  console.log('klik in dialoog: nog open', !!body.children.find(c => c === root));
+  const overlay = root.children[0], ev = target => ({ target, preventDefault() {}, stopPropagation() {} });
+  const isOpen = () => !!body.children.find(c => (c.className || '').startsWith('wf-chain-root'));
+  root.onmousedown(ev(dlg)); root.onclick(ev(dlg));
+  console.log('klik in dialoog: nog open', isOpen());
+  root.onmousedown(ev(dlg)); root.onclick(ev(root));
+  console.log('tekst selecteren, buiten loslaten: nog open', isOpen());
   dlg.querySelectorAll('.v-card__actions')[0].children[1].onclick({ stopPropagation() {} });
-  console.log('Sluiten: gesloten', !body.children.find(c => c === root));
+  console.log('Sluiten: gesloten', !isOpen());
+  dot.onclick({ preventDefault() {}, stopPropagation() {}, currentTarget: dot });
+  const root2 = body.children.find(c => (c.className || '').startsWith('wf-chain-root'));
+  root2.onmousedown(ev(root2.children[0])); root2.onclick(ev(root2.children[0]));
+  console.log('klik naast de dialoog: gesloten', !isOpen());
   console.log('tooltip at the start:', body.children.find(c => c.className === 'wf-tip').textContent);
   console.log('combinations:', combos, '| draw calls:', JSON.stringify(ops));
   console.log('tooltip:', tip && tip.textContent, '| live:', lvl && lvl.textContent, '| DR:', tech.children.find(c => c.className === 'wf-dr').textContent);
