@@ -12,6 +12,7 @@ use Plugins::Waveform::Wave;
 	sub new { bless { w => {}, f => {} }, shift }
 	sub fresh { my ($s, $u, $m, $z) = @_; my $r = $s->{w}{$u} || $s->{f}{$u} or return 0; $r->[0] == $m && $r->[1] == $z }
 	sub put { my ($s, $u, $m, $z, $w) = @_; delete $s->{f}{$u}; $s->{w}{$u} = [ $m, $z, $w ]; 1 }
+	sub forget_failure { my ($s, $u) = @_; delete $s->{f}{$u} ? 1 : 0 }
 	sub fail { my ($s, $u, $m, $z, $t, $e) = @_; $s->{f}{$u} = [ $m, $z ]; $s->{err}{$u} = $e; 1 }
 }
 { package FakeProc; sub kill { $_[0]{killed}++ } }
@@ -224,6 +225,52 @@ is $w->want({ url => 'x' }), 0, 'bad request';
 	run_timers();
 	ok @sp3 > $n, 'set_scan(1): the background starts again';
 	$w3->stop;
+}
+
+# DSD gets more time, by the size of the file (30 min and longer SACD tracks did not finish in 15 min)
+{
+	my $t = \&Plugins::Waveform::Worker::_timeout;
+	is $t->(it(1, type => 'flc', size => 2_000_000_000)), 900, 'PCM: fixed limit';
+	is $t->(it(1, type => 'dsf', size => 1_357_758_745)), 900 + 5431, 'DSD: longer for a large file';
+	is $t->(it(1, type => 'dff', size => 0)), 900, 'DSD of unknown size';
+	@T = @SP = ();
+	my $dw = Plugins::Waveform::Worker->new(store => $store, tmpdir => $tmp, spawn => $spawn, timer => $timer, cancel_timer => $cancel,
+		command => sub { "CMD $_[0]{file} OUT=$_[1]" }, library => sub { [] }, scan => 0);
+	$dw->want(it(500, type => 'dsf', size => 500_000_000));
+	run_timers_once();
+	my ($to) = grep { $_->{s} == 2900 } @T;
+	ok $to, 'the job runs with the longer limit';
+	$to->{cb}->();
+	ok $SP[0]{killed}, 'and is stopped after it';
+	finish($SP[0], 0);
+	is $store->{err}{'file:///m/500.flac'}, 'timed out after 2900 s', 'the error names the real limit';
+}
+
+# deleted files: not failures, no halt however many there are; a timeout does not ask about the file
+{
+	my $stop = Plugins::Waveform::Worker::FAIL_STOP();
+	my ($asked, @fails) = (0);
+	my @lib = map { it($_) } 601 .. 605 + $stop;
+	@T = @SP = ();
+	my $st = FakeStore->new;
+	my $g = Plugins::Waveform::Worker->new(store => $st, tmpdir => $tmp, spawn => $spawn, timer => $timer, cancel_timer => $cancel,
+		command => sub { "CMD $_[0]{file} OUT=$_[1]" }, scan => 1, on_fail => sub { push @fails, $_[0]{url} },
+		library => sub { my ($pass, $after) = @_; $pass ? [] : [ grep { $_->{id} > $after } @lib ] },
+		gone => sub { ++$asked; $_[0]{id} != 605 + $stop });
+	$g->rescan;
+	for (1 .. @lib) { run_timers(); finish($SP[-1], 0) }
+	run_timers();
+	is scalar @SP, scalar @lib, 'every track tried once';
+	is_deeply \@fails, [ $lib[-1]{url} ], 'only the file that exists is a failure';
+	is_deeply [ keys %{ $st->{f} } ], [ $lib[-1]{url} ], 'and only it is stored';
+	ok $g->status->{scan_done} && !$g->status->{halted}, 'the scan ends, not halted';
+	$asked = 0;
+	$g->want(it(700));
+	run_timers_once();
+	$_->{cb}->() for grep { $_->{s} == 900 } @T;
+	finish($SP[-1], 0);
+	is $asked, 0, 'timeout: the file is not looked at';
+	ok $st->{f}{'file:///m/700.flac'}, 'timeout: a failure';
 }
 
 done_testing;

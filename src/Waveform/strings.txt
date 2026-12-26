@@ -399,8 +399,8 @@ PLUGIN_WAVEFORM_FAILED_LIST
 	NL	Mislukte nummers
 
 PLUGIN_WAVEFORM_FAILED_LIST_DESC
-	EN	Tracks whose waveform could not be computed, with the error from sox or the decoder. A failed track is tried again after a week, or when its file changes. To try them all now, tick the box and save.
-	NL	Nummers waarvan de golfvorm niet berekend kon worden, met de foutmelding van sox of de decoder. Een mislukt nummer wordt na een week opnieuw geprobeerd, of als het bestand verandert. Vink het vakje aan en sla op om ze nu allemaal opnieuw te proberen.
+	EN	Tracks whose waveform could not be computed, with the error from sox or the decoder. A failed track is tried again after a week, or when its file changes. Tracks whose file was deleted are removed from this list. To try them all now, tick the box and save.
+	NL	Nummers waarvan de golfvorm niet berekend kon worden, met de foutmelding van sox of de decoder. Een mislukt nummer wordt na een week opnieuw geprobeerd, of als het bestand verandert. Nummers waarvan het bestand is verwijderd, verdwijnen uit deze lijst. Vink het vakje aan en sla op om ze nu allemaal opnieuw te proberen.
 
 PLUGIN_WAVEFORM_FAILED_TRACKS
 	EN	failed tracks
