@@ -1,3 +1,35 @@
+# WaveformTigo for Lyrion Music Server
+
+**An unofficial variant of [Waveform](https://github.com/nas963/lyrion-waveform) by nas963**, with more display choices and an
+optional overview of the signal chain. All the scanning, the waveforms and the DR values are Waveform's work; WaveformTigo adds
+to what Material Skin shows. It is GPL-2.0, as Waveform is. Questions and bugs about WaveformTigo go to the
+[issues of this repository](https://github.com/theo421/lyrion-waveform-tigo/issues), not to nas963.
+
+Install it **instead of** Waveform, not next to it: both use the same commands. The plugin is in the zip of each
+[release](https://github.com/theo421/lyrion-waveform-tigo/releases); put its folder `WaveformTigo` in the `Plugins` folder of the
+LMS cache directory and restart LMS. The settings and the texts are in English and Dutch.
+
+What it adds to Waveform:
+
+- **Display choices**, in the settings and per device (click the DR value): the form (waveform, skyline, contour, stereo, flat
+  strip, progress bar), the color (theme, volume, heat, dynamics), the height (volume or dynamics), layers, scale and height.
+- **Under the mouse or finger:** the level in dB with the time, and left and right separately; optionally the live level, silences,
+  the loudest point and L/R labels.
+- **DR in the queue and on album pages.**
+- **Stereo waveforms** from the companion plugin [WaveformStereo](https://github.com/theo421/lyrion-waveform-stereo), when it is
+  installed: each channel at the file's own sample rate.
+- **The signal chain** (optional): a mark at the end of the format line, and a dialog with every step from the file to the
+  speakers. It covers Lyrion's ReplayGain and volume, SqueezeDSP (only when the player uses it), the stream with its measured
+  bitrate, the UPnP or AirPlay bridge (only for a bridge player), and a Denon or Marantz receiver on the network (up to five, only
+  when set). It warns about doubled ReplayGain or a lower sample rate; each warning can be ignored per player.
+
+How it is made: the source in `src/Waveform` stays Waveform's, with the changes on the branch of this repository, so new versions
+of Waveform can be merged. `tools/make-tigo.py` builds the plugin under its own name (`dist/WaveformTigo`) and its zip.
+
+---
+
+*Waveform's own README follows.*
+
 # Waveform for Lyrion Music Server
 
 Computes the waveform and the dynamic range (DR) of every track in the local library, the way Roon does, so a screen can show them as soon as a track starts.
