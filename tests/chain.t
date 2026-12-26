@@ -71,4 +71,16 @@ is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, bridg
 is $codes->({ file => {%flac}, stream => { %flac, bits_dsp => 24 }, lms => { rg_mode => 0 }, route => 'squeezedsp', dsp => { on => 1, rg => 1 },
 	bridge => { type => 'airplay' } }), 'warn:airplay', 'AirPlay with SqueezeDSP 24 bit (bits from its rule)';
 
+# SqueezeDSP set up for the player, but this track goes past it (alcx: Lyrion's alcx -> pcm comes before SqueezeDSP's alcx -> flc)
+is $codes->({ file => { format => 'alcx', rate => 44100, bits => 16 }, stream => { format => 'pcm', rate => 44100, bits => 16 }, lms => { rg_mode => 0 },
+	route => 'faad', dsp => { on => 1, rg => 1, rules => 1 } }), 'warn:dsp_skipped', 'alcx past SqueezeDSP: said so, not "ReplayGain off"';
+is $codes->({ file => { format => 'alcx' }, stream => { format => 'pcm' }, lms => { rg_mode => 0 }, route => 'faad', dsp => { on => 1, rg => 0, rules => 1 } }),
+	'warn:dsp_skipped info:rg_off', 'past SqueezeDSP with its ReplayGain off: both';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, route => 'native', dsp => { on => 1, rg => 1, rules => 0 } }),
+	'', 'SqueezeDSP settings but no rules for the player (not used, or off): nothing';
+is $codes->({ file => {%flac}, stream => { %flac, bits_dsp => 24 }, lms => { rg_mode => 0 }, route => 'squeezedsp', dsp => { on => 1, rg => 1, rules => 1 } }),
+	'', 'FLAC through SqueezeDSP: nothing';
+my ($sk) = grep { $_->{code} eq 'dsp_skipped' } @{ $C->can('assess')->({ file => { format => 'wav' }, stream => { format => 'pcm' }, lms => {}, route => 'native', dsp => { on => 1, rules => 1 } }) };
+is_deeply [ @{ $sk->{args} }{qw(from to)} ], [ 'wav', 'pcm' ], 'dsp_skipped: from and to';
+
 done_testing;

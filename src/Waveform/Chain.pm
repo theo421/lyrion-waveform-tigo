@@ -96,14 +96,19 @@ sub assess {
 	my $sbits = $s->{bits_dsp} || $s->{bits};    # what really goes to the player
 	my $through = ($c->{route} // '') eq 'squeezedsp';
 	my $dspOn = $through && $d->{on};
+	# SqueezeDSP is set up for this player (its rules are there, the DSP on), but this track goes past it: LMS takes
+	# the first format of the player that has a rule, and SqueezeDSP writes rules to FLAC and MP3 only, so for
+	# alcx (pcm comes before flc) or wav (LMS puts pcm first) its own rule comes first
+	my $skipped = !$through && $d->{on} && $d->{rules} && defined $f->{format} && !$f->{remote};
 
 	# ReplayGain: twice, or not at all
 	if (($l->{rg_mode} // 0) && $dspOn && $d->{rg}) {
 		push @w, _w(error => 'rg_double', 'lms');
 	}
-	elsif (!($l->{rg_mode} // 0) && !($dspOn && $d->{rg}) && defined $f->{format} && !$f->{remote}) {
+	elsif (!($l->{rg_mode} // 0) && !($dspOn && $d->{rg}) && !($skipped && $d->{rg}) && defined $f->{format} && !$f->{remote}) {
 		push @w, _w(info => 'rg_off', 'lms');
 	}
+	push @w, _w(warn => 'dsp_skipped', 'stream', from => $f->{format}, to => $s->{format} // '?') if $skipped;
 	# SqueezeDSP
 	push @w, _w(warn => 'dsp_bypass', 'dsp') if $through && %$d && !$d->{on};
 	push @w, _w(warn => 'balance', 'dsp', balance => $d->{balance}) if $dspOn && $d->{balance};
@@ -231,7 +236,12 @@ sub gather {
 	my $dspFile = File::Spec->catfile(Slim::Utils::Prefs::dir(), 'SqueezeDSP', 'Settings', join('_', split /:/, $id) . '.settings.json');
 	if (-s $dspFile) {
 		my $d = dsp(_slurp($dspFile));
-		$c{dsp} = $d if $d;
+		if ($d) {
+			# SqueezeDSP's rules for this player (none: it is not used for it, or the plugin is off)
+			my ($ct, $lid) = (\%Slim::Player::TranscodingHelper::commandTable, lc $id);
+			$d->{rules} = (grep { /-\Q$lid\E\z/i && ($ct->{$_} // '') =~ /\[SqueezeDSP\]/ } keys %$ct) ? 1 : 0;
+			$c{dsp} = $d;
+		}
 	}
 	# the bridges: the device with this player's MAC in upnpbridge.xml or raopbridge.xml (in the prefs folder)
 	my ($prefsDir) = eval { require Slim::Utils::OSDetect; Slim::Utils::OSDetect::dirsFor('prefs') };
