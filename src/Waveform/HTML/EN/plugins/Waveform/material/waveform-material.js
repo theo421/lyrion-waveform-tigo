@@ -10,6 +10,32 @@
   * The thin bar at the bottom of the screen (.np-bar) is not touched. The track's dynamic range (when
   * measured) is added to the end of the format line (.np-tech, and .np-bar-tech in the bottom bar): "DR12",
   * with the album DR and the peak in dBFS in its tooltip.
+  * Display (["waveform","display"], the settings of the plugin, the default for every browser):
+  *   display  wave (bars from the middle) | bottom (skyline: bars from the bottom) | contour (filled outline) |
+  *            strip (flat, as high as the space of the bar) | bar (Material's own bar, only the DR value is added)
+  *   color    theme (Material's color) | loudness (the strength of the color follows the level) | heat (the
+  *            level from blue through yellow to red) | dynamics (peak to RMS as a color: green = much dynamics,
+  *            red = compressed); on the strip, theme = loudness. Loudness and heat use the track's own range.
+  *   layers   rms | peakrms (the peaks lighter behind the RMS)      scale   lin | db (0 dBFS at the top, -60 at the bottom)
+  *   height   normal | compact (the waveform does not grow upwards; the strip is always compact)
+  *   hoverdb  the level in dB under the mouse or finger              livedb  the level at the play position in the format line
+  *   barheight level (the height is the level) | crest (the height is the dynamics, peak to RMS, 0..24 dB)
+  *   dynscale fixed (red at dynlow dB, green at dynhigh dB) | track | album (from the quiet 10% to the 90% of the
+  *            track or album, ["waveform","get"] gives album_crest)      dynsmooth  0 | 1 | 3 | 6 seconds averaged
+  *   silence  stretches of silence as a fine dotted line (no bars there)       loudest  a mark above the loudest moment (click it to go there)
+  *   queuedr  the DR value of each track in the queue, before its length (["waveform","drs","track_ids:..."])
+  *   browsedr the DR value of tracks on the browse pages (before the length), and the album DR (when every track
+  *            is measured: "album_ids:...") after the title of an album's page and after the "Album: ..." line of its
+  *            "More info" page; none on overviews (home rows, grids and lists of albums)
+  * The DR tooltip also gives the average level of the track and of its album (when every track is measured).
+  *   usestereo  take the waveform from the WaveformStereo plugin (["wavestereo","get"]) when it has measured the
+  *            track: both channels at the file's own rate, so the peaks and the dynamics are right; else the one of
+  *            this plugin (mono, 11 kHz). The form "stereo" draws the left channel up and the right one down,
+  *            marked "L" and "R" at the start (lrlabels).
+  *   chain    the signal chain (["waveform","chain"], Chain.pm): a mark after the DR value (✓ / ⚠) opens the overview
+  *            of the file, LMS, SqueezeDSP, the stream, the player, the bridge and the receiver, with the warnings
+  * Clicking the DR value opens a small menu to choose the form and the color for this browser (localStorage).
+  * The levels are those of the file (mono, as the plugin measures it), not after volume or ReplayGain.
   * Everything is in one function.
  */
 (function () {
@@ -23,10 +49,153 @@
     var RETRY_LIMIT = 75;      // ... about 3.5 minutes in all
     var CACHE = 20;            // waveforms kept in memory
     var BAR_PX = 5;            // step between bars (bar 3 px, gap 2 px)
+    var STRIP_PX = 2;          // step of the strips
+    var STRIP_H = 10;          // height of the strips
+    var DB_RANGE = 60;         // dB scale: 0 .. -60 dBFS (the values are 0..1000 of full scale)
+    var CREST_HEIGHT = 24;     // height of the bars by dynamics: 0 .. CREST_HEIGHT dB peak to RMS
+    var CREST_SPREAD = 3;      // the color scale per track or album spans at least this many dB
+    var PREF_MS = 60000;       // the settings of the plugin are asked again every minute
+    var SHAPES = ["wave", "bottom", "contour", "stereo", "strip", "bar"];
+    var STEREO_TRIES = 8;      // a playing track WaveformStereo has not measured yet: asked again this many times ...
+    var STEREO_MS = 5000;      // ... this far apart (it puts the playing track first; a track takes a few seconds)
+    var COLORS = ["theme", "loudness", "heat", "dynamics"];
+    var PEAK_ALPHA = 0.45;     // the peaks behind the RMS
+    var GAP_PX = 6;            // room between the bottom of the waveform and the buttons below it
+    var LOUD_MIN = 6;          // loudness color: spread over the track's own range in dB (from its quiet 10% to
+    var LOUD_MAX = 24;         // its loudest moment), at least LOUD_MIN and at most LOUD_MAX dB
+    // displays of the versions 0.6.10.1 - 0.6.10.3 (a browser may still have one): [form, color]
+    var LEGACY = { compact: ["wave", null], loudness: ["strip", "loudness"], dynamics: ["strip", "dynamics"] };
+    var DISPLAY_KEY = "waveform-display";
+    var MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", "Courier New", monospace';    // tooltip and menu
+    var COLOR_KEY = "waveform-color";
+    var HEIGHT_KEY = "waveform-barheight";
+    var HEIGHTS = ["level", "crest"];
+    var SILENCE_LEVEL = 3;     // marks: silence is a level of at most this (0..1000, about -50 dBFS) ...
+    var SILENCE_SECS = 2;      // ... for at least this long
+    var LOUDEST_SECS = 3;      // the loudest moment: the loudest stretch of this length (tracks of 20 s and longer)
+    var QUEUE_MS = 1000;       // the DR values in the queue and on the browse pages are put in place every second ...
+    var QUEUE_BATCH = 100;     // ... and asked for this many tracks at a time
+    var CHAIN_MS = 15000;      // the signal chain is asked again this often (and when the track or player changes) ...
+    var CHAIN_OPEN_MS = 4000;  // ... and this often while its overview is open
 
-    var waves = {};            // url -> { state: loading|wait|ok|none, rms, max, tries, retry }
+    // texts in Dutch and English; Material sets the language of LMS on <html lang>, the browser's is the fallback
+    var TEXTS = { nl: {
+        chain: {
+            title: "Signaalketen", close: "Sluiten", ok: "alles klopt", ignore: "Negeren", unignore: "Niet meer negeren", ignored: "genegeerd",
+            ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", asking: "bezig met vragen…",
+            nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
+            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans",
+            width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet",
+            max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
+            volDevice: "volume op het apparaat", volIgnored: "volume van Lyrion genegeerd", guess: "schatting", measured: "gemeten", dspBits: "volgens SqueezeDSP", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
+            rgModes: ["uit", "nummer", "album", "slim"], volumeModes: ["volume genegeerd", "volume in de brug", "volume op het apparaat"],
+            blocks: { file: "Bestand", stream: "Naar de speler", toBridge: "Naar de brug", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
+                amp: "Versterker", device: "Apparaat" },
+            asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP-apparaat", airplayDevice: "AirPlay-apparaat",
+            warn: {
+                rg_double: ["ReplayGain wordt twee keer toegepast: door Lyrion én door SqueezeDSP.", "Zet bij deze speler Audio → Volumeaanpassing op ‘geen’; SqueezeDSP past het al toe."],
+                rg_off: ["ReplayGain staat uit, in Lyrion en in SqueezeDSP.", "Wil je gelijke luidheid tussen nummers, zet het dan aan in SqueezeDSP of bij de speler (Audio → Volumeaanpassing)."],
+                dsp_bypass: ["De stream gaat door SqueezeDSP terwijl de DSP uit staat: hij wordt alleen omgezet.", "Zet de DSP aan, of haal de speler uit SqueezeDSP."],
+                balance: ["De balans in SqueezeDSP staat op {balance}.", "Zet hem op 0, tenzij dat zo bedoeld is."],
+                lossy: ["Een verliesvrij bestand ({from}) wordt als {to} verstuurd.", "Kijk bij de speler naar Bitrate-beperking (Audio) en naar de formaten van de brug."],
+                rate_down: ["De samplefrequentie gaat omlaag: {from} → {to}.", "De speler, de brug of een instelling (bitrate-beperking, SqueezeDSP) kan niet hoger."],
+                bits_down: ["De bitdiepte gaat omlaag: {from} → {to} bit.", ""],
+                max_rate: ["Deze speler kan maximaal {max}: {rate} wordt omgezet.", ""],
+                synced: ["De speler is gesynchroniseerd met andere spelers.", ""],
+                airplay: ["AirPlay: alles gaat als 16 bit / 44,1 kHz naar het apparaat (Lyrion stuurt {bits} bit / {rate}).", "Zo werkt AirPlay. Via de UPnP-brug kan het hoger, als het apparaat dat ondersteunt."],
+                upnp_thru_rg: ["De UPnP-brug staat op ‘thru’: de ReplayGain van Lyrion wordt dan niet toegepast.", "Zet de brug op flac of pcm, of gebruik de ReplayGain van SqueezeDSP."],
+                upnp_16: ["De UPnP-brug kapt 24 bit af tot 16 bit (L24_format 2).", ""],
+                upnp_gapped: ["Gapless staat uit in de UPnP-brug: tussen de nummers valt een pauze.", "Zet bij de brug onder Streaming options ‘Gapless’ op Yes, of gebruik flow mode."],
+                amp_unreachable: ["De versterker antwoordt niet.", "Staat ‘Network Standby’ aan? Gebruikt een ander programma (Home Assistant, Homebridge…) de poort al?"],
+                amp_standby: ["De versterker staat op standby.", ""],
+                amp_mode: ["De versterker staat op {mode}, niet op Pure Direct of Direct: zijn eigen bewerking telt mee.", "Zet hem op Pure Direct als je alleen SqueezeDSP wilt laten corrigeren."],
+                amp_double_eq: ["Audyssey MultEQ staat aan bovenop de Room EQ-correctie: de kamer wordt twee keer gecorrigeerd.", "Zet de versterker op Pure Direct, of MultEQ uit."],
+                amp_multeq: ["Audyssey MultEQ staat aan ({multeq}).", ""],
+                amp_dynvol: ["Dynamic Volume ({dynvol}) drukt de dynamiek samen.", "Zet het uit, of gebruik Pure Direct."],
+                amp_double_loudness: ["Dynamic EQ van de versterker én Loudness van SqueezeDSP: twee keer loudness.", "Kies er één."],
+                amp_dyneq: ["Dynamic EQ staat aan: de klank wordt aangepast aan het volume, zoals loudness.", ""]
+            }
+        },
+        names: { wave: "golfvorm", bottom: "skyline", contour: "contour", stereo: "stereo", strip: "vlakke strook",
+            bar: "voortgangsbalk" },
+        measured: { stereo: "gemeten in stereo (WaveformStereo)", mono: "gemeten in mono (Waveform)" }, corr: "corr.",
+        avg: "gem.", peak: "piek",
+        level: "Niveau op dit moment (gemiddeld, dBFS van het bestand)", comma: true,
+        silence: "stilte", loudest: "luidste moment", average: "gemiddeld", album: "album", dr: "Dynamisch bereik",
+        colorNames: { theme: "themakleur", loudness: "volume", heat: "warmte", dynamics: "dynamiek" },
+        form: "Vorm", color: "Kleur", height: "Hoogte", heights: { level: "volume", crest: "dynamiek" }, dyn: "dyn.",
+        reset: "standaard: zoals in de instellingen", menu: "Klik: vorm, kleur en hoogte kiezen",
+        resetTip: "Wist de keuzes van dit apparaat; daarna gelden weer de instellingen van de plugin"
+    }, en: {
+        chain: {
+            title: "Signal chain", close: "Close", ok: "all fits", ignore: "Ignore", unignore: "Stop ignoring", ignored: "ignored",
+            ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", asking: "asking…",
+            nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
+            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance",
+            width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted",
+            max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
+            volDevice: "volume on the device", volIgnored: "Lyrion's volume ignored", guess: "estimate", measured: "measured", dspBits: "per SqueezeDSP", unreachable: "not reachable", standby: "standby", input: "input",
+            rgModes: ["off", "track", "album", "smart"], volumeModes: ["volume ignored", "volume in the bridge", "volume on the device"],
+            blocks: { file: "File", stream: "To the player", toBridge: "To the bridge", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
+                amp: "Receiver", device: "Device" },
+            asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP device", airplayDevice: "AirPlay device",
+            warn: {
+                rg_double: ["ReplayGain is applied twice: by Lyrion and by SqueezeDSP.", "Set Audio → Volume adjustment of this player to ‘none’; SqueezeDSP already applies it."],
+                rg_off: ["ReplayGain is off, in Lyrion and in SqueezeDSP.", "For the same loudness between tracks, turn it on in SqueezeDSP or for the player (Audio → Volume adjustment)."],
+                dsp_bypass: ["The stream goes through SqueezeDSP while the DSP is off: it is only converted.", "Turn the DSP on, or take the player out of SqueezeDSP."],
+                balance: ["The balance in SqueezeDSP is {balance}.", "Set it to 0, unless that is meant."],
+                lossy: ["A lossless file ({from}) is sent as {to}.", "Look at the player's Bitrate limiting (Audio) and at the formats of the bridge."],
+                rate_down: ["The sample rate goes down: {from} → {to}.", "The player, the bridge or a setting (bitrate limiting, SqueezeDSP) cannot go higher."],
+                bits_down: ["The bit depth goes down: {from} → {to} bit.", ""],
+                max_rate: ["This player can do at most {max}: {rate} is converted.", ""],
+                synced: ["The player is synchronised with other players.", ""],
+                airplay: ["AirPlay: everything goes to the device as 16 bit / 44.1 kHz (Lyrion sends {bits} bit / {rate}).", "That is how AirPlay works. The UPnP bridge can go higher, when the device supports it."],
+                upnp_thru_rg: ["The UPnP bridge is set to ‘thru’: Lyrion's ReplayGain is then not applied.", "Set the bridge to flac or pcm, or use SqueezeDSP's ReplayGain."],
+                upnp_16: ["The UPnP bridge truncates 24 bit to 16 bit (L24_format 2).", ""],
+                upnp_gapped: ["Gapless is off in the UPnP bridge: there is a pause between tracks.", "Set ‘Gapless’ to Yes under Streaming options of the bridge, or use flow mode."],
+                amp_unreachable: ["The receiver does not answer.", "Is ‘Network Standby’ on? Does another program (Home Assistant, Homebridge…) use the port?"],
+                amp_standby: ["The receiver is in standby.", ""],
+                amp_mode: ["The receiver is set to {mode}, not Pure Direct or Direct: its own processing counts.", "Set it to Pure Direct to let only SqueezeDSP correct."],
+                amp_double_eq: ["Audyssey MultEQ is on on top of the Room EQ correction: the room is corrected twice.", "Set the receiver to Pure Direct, or MultEQ off."],
+                amp_multeq: ["Audyssey MultEQ is on ({multeq}).", ""],
+                amp_dynvol: ["Dynamic Volume ({dynvol}) compresses the dynamics.", "Turn it off, or use Pure Direct."],
+                amp_double_loudness: ["The receiver's Dynamic EQ and SqueezeDSP's Loudness: loudness twice.", "Choose one."],
+                amp_dyneq: ["Dynamic EQ is on: the sound follows the volume, like loudness.", ""]
+            }
+        },
+        names: { wave: "waveform", bottom: "skyline", contour: "contour", stereo: "stereo", strip: "flat strip",
+            bar: "progress bar" },
+        measured: { stereo: "measured in stereo (WaveformStereo)", mono: "measured in mono (Waveform)" }, corr: "corr.",
+        avg: "avg", peak: "peak",
+        level: "Level at this moment (average, dBFS of the file)", comma: false,
+        silence: "silence", loudest: "loudest moment", average: "average", album: "album", dr: "Dynamic range",
+        colorNames: { theme: "theme color", loudness: "volume", heat: "heat", dynamics: "dynamics" },
+        form: "Form", color: "Color", height: "Height", heights: { level: "volume", crest: "dynamics" }, dyn: "dyn.",
+        reset: "default: as in the settings", menu: "Click: choose form, color and height",
+        resetTip: "Clears the choices of this device; then the settings of the plugin apply again"
+    } };
+    var T = TEXTS.en;
+
+    function setLanguage() {
+        var root = document.documentElement, lang = (root && root.getAttribute && root.getAttribute("lang")) || navigator.language || "";
+        T = /^nl/i.test(lang) ? TEXTS.nl : TEXTS.en;
+    }
+
+    var waves = {};            // url -> { state: loading|wait|ok|none, rms, peak, max, maxPeak, tries, retry }
     var order = [];
     var np = null;
+    var opts = { display: "wave", color: "theme", layers: "rms", scale: "lin", height: "normal", hoverdb: 1, livedb: 0,
+        silence: 1, loudest: 1, queuedr: 1, barheight: "level", dynscale: "fixed", dynlow: 6, dynhigh: 18, dynsmooth: 3,
+        usestereo: 1, browsedr: 1, lrlabels: 1, chain: 0 };
+    var prefAsked = 0;
+    var curWave = null;        // the waveform of the playing track (for the dB under the mouse)
+    var curDuration = 0;       // its length in seconds (the time in the tooltip)
+    var tipEl = null, tipTimer = null;
+    var menuEl = null;         // the menu of the DR value
+    var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark";
+    var queueDr = {};          // track id -> DR (null: none)
+    var albumDr = {};          // album id -> album DR (null: none, or not every track measured)
+    var queueAsked = 0, queueBusy = false;
 
     function globalType(name) {
         try {
@@ -40,18 +209,204 @@
         return ["app", "lmsCommand"].filter(function (name) { return "undefined" == globalType(name); });
     }
 
-    function findNp(vm) {
-        if (vm.$options && "lms-now-playing" == vm.$options.name) {
+    function findVm(vm, name) {
+        if (vm.$options && name == vm.$options.name) {
             return vm;
         }
         var kids = vm.$children || [];
         for (var i = 0; i < kids.length; ++i) {
-            var found = findNp(kids[i]);
+            var found = findVm(kids[i], name);
             if (found) {
                 return found;
             }
         }
         return undefined;
+    }
+
+    function findNp(vm) {
+        return findVm(vm, "lms-now-playing");
+    }
+
+    // this browser's choice (clicking the DR value), else the setting of the plugin (both may be a display of
+    // an earlier version, see LEGACY)
+    function chosen() {
+        var d = null;
+        try {
+            d = window.localStorage.getItem(DISPLAY_KEY);
+        } catch (e) {
+        }
+        return SHAPES.indexOf(d) >= 0 || LEGACY[d] ? d : opts.display;
+    }
+
+    function shape() {
+        var d = chosen();
+        return LEGACY[d] ? LEGACY[d][0] : SHAPES.indexOf(d) >= 0 ? d : "wave";
+    }
+
+    function local(key) {
+        try {
+            return window.localStorage.getItem(key);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function setLocal(key, value) {
+        try {
+            if (null === value) {
+                window.localStorage.removeItem(key);
+            } else {
+                window.localStorage.setItem(key, value);
+            }
+        } catch (e) {
+        }
+    }
+
+    function color() {
+        var d = chosen(), c = local(COLOR_KEY);
+        if (COLORS.indexOf(c) >= 0) {
+            return c;
+        }
+        return LEGACY[d] && LEGACY[d][1] ? LEGACY[d][1] : COLORS.indexOf(opts.color) >= 0 ? opts.color : "theme";
+    }
+
+    function barheight() {
+        var h = local(HEIGHT_KEY);
+        return HEIGHTS.indexOf(h) >= 0 ? h : HEIGHTS.indexOf(opts.barheight) >= 0 ? opts.barheight : "level";
+    }
+
+    function compact() {
+        return "compact" == chosen() || "compact" == opts.height || "strip" == shape();
+    }
+
+    // the menu of the DR value: the forms and the colors for this browser, and back to the settings
+    function closeMenu() {
+        if (menuEl) {
+            menuEl.remove();
+            menuEl = null;
+        }
+    }
+
+    function openMenu(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();    // the DR value is in the format line and the bottom bar, which have their own clicks
+        if (menuEl) {
+            closeMenu();
+            return;
+        }
+        closeChain();
+        var anchor = ev.currentTarget || ev.target;
+        menuEl = document.createElement("div");
+        menuEl.className = "wf-menu";
+        var titleWidth = Math.max(T.form.length, T.color.length, T.height.length) + "ch";    // the colons under each other
+        function row(title, list, names, cur, key) {
+            var r = document.createElement("div");
+            r.className = "wf-menu-row";
+            var h = document.createElement("span");
+            h.className = "wf-menu-title";
+            h.textContent = title;
+            h.style.width = titleWidth;
+            r.appendChild(h);
+            var colon = document.createElement("span");
+            colon.className = "wf-menu-colon";
+            colon.textContent = ":";
+            r.appendChild(colon);
+            list.forEach(function (v) {
+                var b = document.createElement("span");
+                b.className = "wf-menu-opt" + (v == cur ? " wf-menu-on" : "");
+                b.textContent = names[v];
+                b.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLocal(key, v);
+                    closeMenu();
+                    tick();
+                });
+                r.appendChild(b);
+            });
+            menuEl.appendChild(r);
+        }
+        row(T.form, SHAPES, T.names, shape(), DISPLAY_KEY);
+        row(T.color, COLORS, T.colorNames, color(), COLOR_KEY);
+        row(T.height, HEIGHTS, T.heights, barheight(), HEIGHT_KEY);
+        var reset = document.createElement("div");
+        reset.className = "wf-menu-opt wf-menu-reset";
+        reset.textContent = T.reset;
+        reset.title = T.resetTip;
+        reset.addEventListener("click", function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            setLocal(DISPLAY_KEY, null);
+            setLocal(COLOR_KEY, null);
+            setLocal(HEIGHT_KEY, null);
+            closeMenu();
+            tick();
+        });
+        menuEl.appendChild(reset);
+        document.body.appendChild(menuEl);
+        var r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: 0, top: 0, width: 0 };
+        var mw = menuEl.offsetWidth || 300, mh = menuEl.offsetHeight || 90;
+        menuEl.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, r.left + r.width / 2 - mw / 2)) + "px";
+        menuEl.style.top = Math.max(8, r.top - mh - 8) + "px";
+    }
+
+    function askPref() {
+        if (Date.now() < prefAsked + PREF_MS) {
+            return;
+        }
+        prefAsked = Date.now();
+        lmsCommand("", ["waveform", "display"]).then(function (resp) {
+            var res = (resp && resp.data && resp.data.result) || {};
+            for (var k in opts) {
+                if (undefined !== res[k]) {
+                    opts[k] = "number" == typeof opts[k] ? +res[k] : "" + res[k];
+                }
+            }
+        }).catch(function () {});
+    }
+
+    // 0..1000 of full scale -> dBFS (null below the range)
+    function toDb(v) {
+        return v > 0 ? 20 * Math.log10(v / 1000) : null;
+    }
+
+    function fmtDb(v, decimals) {
+        var db = toDb(v);
+        if (null === db || db < -DB_RANGE) {
+            return "< −" + DB_RANGE + " dB";
+        }
+        var s = Math.abs(db).toFixed(decimals);
+        if (T.comma) {
+            s = s.replace(".", ",");
+        }
+        return (db < -0.05 ? "−" : "") + s + " dB";
+    }
+
+    function fmtDbNum(db, decimals) {
+        var s = Math.abs(db).toFixed(decimals);
+        if (T.comma) {
+            s = s.replace(".", ",");
+        }
+        return (db < -0.05 ? "\u2212" : "") + s + " dBFS";
+    }
+
+    // height of a value, 0..1
+    function level(v, scale, max) {
+        if ("db" == scale) {
+            var db = toDb(v);
+            return null === db ? 0 : Math.max(0, Math.min(1, (db + DB_RANGE) / DB_RANGE));
+        }
+        return Math.max(0, Math.min(1, v / (max || 1)));
+    }
+
+    // the range the loudness color is spread over: { lo, hi } in dBFS
+    function loudRange(rms) {
+        var dbs = rms.map(toDb).filter(function (d) { return null !== d && d > -DB_RANGE; }).sort(function (a, b) { return a - b; });
+        if (!dbs.length) {
+            return { lo: -DB_RANGE, hi: 0 };
+        }
+        var hi = dbs[dbs.length - 1], lo = dbs[Math.floor(dbs.length * 0.1)];
+        return { lo: hi - Math.max(LOUD_MIN, Math.min(LOUD_MAX, hi - lo)), hi: hi };
     }
 
     function remember(url, w) {
@@ -77,10 +432,73 @@
                 w.dr = +res.dr;
                 w.albumDr = undefined === res.album_dr ? null : +res.album_dr;
                 w.drPeak = undefined === res.dr_peak ? null : +res.dr_peak;
+                w.loudAvg = undefined === res.loud ? null : +res.loud;
+                w.albumLoud = undefined === res.album_loud ? null : +res.album_loud;
+                w.albumCrest = Array.isArray(res.album_crest) && 2 == res.album_crest.length ? res.album_crest.map(Number) : null;
             }
         }).catch(function () {}).then(function () {
             w.drBusy = false;
             w.drRetry = Date.now() + (w.drTries < 15 ? RETRY_FAST * 2 : RETRY_MS * 2);
+        });
+    }
+
+    // the waveform from the answer of ["waveform","get"] or ["wavestereo","get"] into w (false: none in it)
+    function apply(w, res) {
+        if (!Array.isArray(res.rms) || !res.rms.length) {
+            return false;
+        }
+        var n = res.rms.length, arr = function (a) { return Array.isArray(a) && a.length == n ? a.map(Number) : null; };
+        w.rms = res.rms.map(Number);
+        w.peak = arr(res.peak) || w.rms;
+        w.max = Math.max.apply(null, w.rms) || 1;
+        w.maxPeak = Math.max.apply(null, w.peak) || 1;
+        w.loud = loudRange(w.rms);
+        w.peakL = arr(res.peak_l);
+        w.peakR = arr(res.peak_r);
+        w.rmsL = arr(res.rms_l);
+        w.rmsR = arr(res.rms_r);
+        w.corr = arr(res.corr);
+        w.stereo = !!(res.stereo && w.peakL && w.peakR && w.rmsL && w.rmsR);
+        w.maxRmsLR = w.stereo ? Math.max(Math.max.apply(null, w.rmsL), Math.max.apply(null, w.rmsR)) || 1 : w.max;
+        w.crest = null;    // computed again from the new values
+        w.marks = null;
+        if (undefined !== res.dr || !w.stereo) {
+            w.dr = undefined === res.dr ? null : +res.dr;
+            w.albumDr = undefined === res.album_dr ? null : +res.album_dr;
+            w.drPeak = undefined === res.dr_peak ? null : +res.dr_peak;
+        }
+        w.loudAvg = undefined === res.loud ? null : +res.loud;
+        w.albumLoud = undefined === res.album_loud ? null : +res.album_loud;
+        w.albumCrest = Array.isArray(res.album_crest) && 2 == res.album_crest.length ? res.album_crest.map(Number) : null;
+        w.state = "ok";
+        return true;
+    }
+
+    function result(resp) {
+        return (resp && resp.data && resp.data.result) || {};
+    }
+
+    // a local file that WaveformStereo has not measured yet: asked again a few times (it measures the playing track
+    // first); the waveform on screen stays until the stereo one is there
+    function upgrade(url, w) {
+        if (!opts.usestereo || w.stereo || w.stereoBusy || (w.stereoTries || 0) >= STEREO_TRIES || Date.now() < (w.stereoRetry || 0)
+            || url.indexOf("file:") != 0) {
+            return;
+        }
+        w.stereoBusy = true;
+        w.stereoTries = (w.stereoTries || 0) + 1;
+        lmsCommand("", ["wavestereo", "get", "url:" + url]).then(function (resp) {
+            var res = result(resp);
+            if (res.stereo) {
+                apply(w, res);
+            } else if ("not_ready" != res.error) {
+                w.stereoTries = STEREO_TRIES;    // no WaveformStereo, or a track it does not do
+            }
+        }).catch(function () {
+            w.stereoTries = STEREO_TRIES;
+        }).then(function () {
+            w.stereoBusy = false;
+            w.stereoRetry = Date.now() + STEREO_MS;
         });
     }
 
@@ -89,22 +507,36 @@
         if (w && "ok" == w.state && null === w.dr && url.indexOf("file:") == 0) {
             refreshDr(url, w);
         }
+        if (w && "ok" == w.state) {
+            upgrade(url, w);
+        }
         if (w && ("ok" == w.state || "none" == w.state || "loading" == w.state || ("wait" == w.state && Date.now() < w.retry))) {
             return w;
         }
         var tries = w ? w.tries + 1 : 1;
         w = { state: "loading", tries: tries };
         remember(url, w);
-        lmsCommand("", ["waveform", "get", "url:" + url]).then(function (resp) {
-            var res = (resp && resp.data && resp.data.result) || {};
-            if (Array.isArray(res.rms) && res.rms.length) {
-                w.rms = res.rms.map(Number);
-                w.max = Math.max.apply(null, w.rms) || 1;
-                w.dr = undefined === res.dr ? null : +res.dr;
-                w.albumDr = undefined === res.album_dr ? null : +res.album_dr;
-                w.drPeak = undefined === res.dr_peak ? null : +res.dr_peak;
-                w.state = "ok";
-            } else if ("not_ready" == res.error && tries < RETRY_LIMIT) {
+        var mono = function () { return lmsCommand("", ["waveform", "get", "url:" + url]); };
+        var ask = opts.usestereo && url.indexOf("file:") == 0
+            ? lmsCommand("", ["wavestereo", "get", "url:" + url]).then(function (resp) {
+                if (result(resp).stereo) {
+                    return resp;
+                }
+                if ("not_ready" != result(resp).error) {
+                    w.stereoTries = STEREO_TRIES;
+                }
+                return mono();
+            }, function () {
+                w.stereoTries = STEREO_TRIES;
+                return mono();
+            })
+            : mono();
+        ask.then(function (resp) {
+            var res = result(resp);
+            if (apply(w, res)) {
+                return;
+            }
+            if ("not_ready" == res.error && tries < RETRY_LIMIT) {
                 w.state = "wait";
                 w.retry = Date.now() + (tries < 15 ? RETRY_FAST : RETRY_MS);
             } else {
@@ -127,13 +559,78 @@
             // space it takes in the layout stays 40 px, so nothing else moves
             ".pbar.wf-on, .msk-is-non-touch .pbar.wf-on:hover { height: calc(20px + var(--wf-lift, 20px)) !important; margin-top: 5px !important;" +
             " margin-bottom: calc(20px - var(--wf-lift, 20px)) !important;" +
-            " transform: translateY(calc(-1 * var(--wf-lift, 20px))); background: transparent !important; border-radius: 0; }" +
-            "body.wf-np .np-tech { transform: translateY(calc(-1 * var(--wf-lift, 20px))); }" +
-            "body.wf-np .np-pos, body.wf-np .np-duration { transform: translateY(calc((20px - var(--wf-lift, 20px)) / 2 - 3px)); }" +
+            " transform: translateY(calc(-1 * var(--wf-lift, 20px) - " + GAP_PX + "px)); background: transparent !important; border-radius: 0; }" +
+            "body.wf-np .np-tech { transform: translateY(calc(-1 * var(--wf-lift, 20px) - " + GAP_PX + "px)); }" +
+            "body.wf-np .np-pos, body.wf-np .np-duration { transform: translateY(calc((20px - var(--wf-lift, 20px)) / 2 - 3px - " + GAP_PX + "px)); }" +
             ".pbar.wf-on .value, .pbar.wf-on .buffer { opacity: 0 !important; }" +
             ".pbar .wf-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; display: none; }" +
             ".pbar.wf-on .wf-canvas { display: block; }" +
-            ".wf-dr { white-space: nowrap; }";
+            ".wf-dr { white-space: nowrap; cursor: pointer; }" +
+            ".wf-lvl { white-space: nowrap; font-variant-numeric: tabular-nums; }" +
+            ".wf-tip { position: fixed; z-index: 1000; pointer-events: none; padding: 3px 8px; border-radius: 4px; font-size: 12px; line-height: 16px;" +
+            " font-family: " + MONO + ";" +
+            " white-space: nowrap; background: rgba(0,0,0,.85); color: #fff; transform: translateX(-50%); display: none; }" +
+            // Material's own time tooltip (Vuetify) stays hidden behind ours; ours shows the time as well
+            "body.wf-tip-on .v-tooltip__content { visibility: hidden !important; }" +
+            ".wf-qdr, .wf-bdr { margin-right: 8px; font-size: 0.85em; font-variant-numeric: tabular-nums; }" +
+            ".v-list__tile__title .wf-bdr { margin: 0 0 0 8px; }" +
+            ".subtoolbar-title .wf-bdr { margin: 0 0 0 10px; font-size: 0.8em; }" +
+            ".wf-menu { position: fixed; z-index: 1001; padding: 7px 10px; border-radius: 8px; color: #fff;" +
+            " background: rgba(48,48,52,.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);" +
+            " border: 1px solid rgba(255,255,255,.12); box-shadow: 0 4px 18px rgba(0,0,0,.25);" +
+            " font-family: " + MONO + "; font-size: 12px; line-height: 18px; max-width: calc(100vw - 16px); }" +
+            ".wf-menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 3px 0; }" +
+            ".wf-menu-title { display: inline-block; opacity: .65; }" +
+            ".wf-menu-colon { opacity: .65; margin-right: 6px; }" +
+            ".wf-menu-opt { cursor: pointer; padding: 0 7px; border-radius: 9px; border: 1px solid rgba(255,255,255,.2); white-space: nowrap;" +
+            " font-size: 11px; line-height: 17px; }" +
+            ".wf-menu-opt:hover { background: rgba(255,255,255,.12); }" +
+            ".wf-menu-on { background: rgba(255,255,255,.26); border-color: rgba(255,255,255,.5); }" +
+            ".wf-menu-reset { display: inline-block; margin-top: 5px; opacity: .85; }" +
+            ".wf-chain { cursor: pointer; font-family: 'Material Icons'; font-size: 1.15em; vertical-align: -0.2em; margin-left: 6px; }" +
+            ".wf-chain-ok { color: #66bb6a; } .wf-chain-info { color: #66bb6a; } .wf-chain-warn { color: #ffa726; } .wf-chain-error { color: #ef5350; }" +
+            ".wf-chain-root .v-overlay { z-index: 1001; } .wf-chain-root .v-dialog__content { z-index: 1002; }" +
+            ".wf-chain-dialog { max-width: calc(100vw - 32px); }" +
+            ".wf-chain-first { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }" +
+            ".wf-chain-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 12px; border-radius: 13px;" +
+            " font-size: var(--small-font-size, 13px); white-space: nowrap; margin-left: auto; }" +
+            ".wf-chip-icon { font-size: 18px; }" +
+            ".wf-chip-short { display: none; }" +
+            "@media (max-width: 480px) { .wf-chip-long { display: none; } .wf-chip-short { display: inline; } .wf-chain-chip { padding: 0 10px; } }" +
+            ".wf-step-head { display: flex; align-items: center; gap: 6px; }" +
+            ".wf-chain-divider { margin: 0 0 16px; }" +
+            ".wf-step { position: relative; display: flex; gap: 16px; }" +
+            ".wf-step:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 42px; bottom: 4px; width: 2px;" +
+            " background: rgba(128,128,128,.3); }" +
+            ".wf-step-icon { flex: 0 0 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;" +
+            " font-family: 'Material Icons'; font-size: 20px; color: var(--active-color, #2196f3); background: rgba(var(--highlight-rgb, 33,150,243), .15); }" +
+            ".wf-step.wf-st-warn .wf-step-icon { color: #ffa726; background: rgba(255,167,38,.15); }" +
+            ".wf-step.wf-st-error .wf-step-icon { color: #ef5350; background: rgba(239,83,80,.15); }" +
+            ".wf-step-main { flex: 1; min-width: 0; padding-top: 1px; }" +
+            ".wf-step-main .item-info-text { margin-bottom: 14px; }" +
+            ".wf-step-status { font-size: 18px; }" +
+            ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
+            ".wf-chain-own-colors .v-card { background: #303030; color: #edece7; } .wf-chain-own-colors .item-info-header { color: #90caf9; }" +
+            ".wf-chain-own-colors .v-dialog__content { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }" +
+            ".wf-chain-own-colors .v-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); }" +
+            ".wf-alert { display: flex; align-items: flex-start; gap: 10px; margin: -6px 0 16px; padding: 8px 8px 8px 12px; border-radius: 4px; border-left: 3px solid;" +
+            " font-size: 14px; line-height: 20px; }" +
+            ".wf-alert-icon { font-family: 'Material Icons'; font-size: 18px; line-height: 18px; }" +
+            ".wf-alert-text { flex: 1; min-width: 0; }" +
+            ".wf-alert-fix { opacity: .85; margin-top: 2px; }" +
+            ".wf-alert .v-btn { margin: -4px 0 0 4px; flex: 0 0 auto; }" +
+            ".wf-alert-ignored { opacity: .55; } .wf-alert-ignored:hover { opacity: .8; }" +
+            ".wf-alert-tag { margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px; background: rgba(128,128,128,.25); }" +
+            ".wf-st-ok.wf-chain-chip { color: #66bb6a; background: rgba(102,187,106,.14); }" +
+            ".wf-st-info.wf-chain-chip { background: rgba(128,128,128,.16); }" +
+            ".wf-st-warn.wf-chain-chip, .wf-step-status.wf-st-warn { color: #ffa726; } .wf-st-warn.wf-chain-chip { background: rgba(255,167,38,.14); }" +
+            ".wf-st-error.wf-chain-chip { color: #ef5350; background: rgba(239,83,80,.14); }" +
+            ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
+            ".wf-alert.wf-st-error { border-color: #ef5350; background: rgba(239,83,80,.10); } .wf-alert.wf-st-error .wf-alert-icon { color: #ef5350; }" +
+            ".wf-alert.wf-st-warn { border-color: #ffa726; background: rgba(255,167,38,.10); } .wf-alert.wf-st-warn .wf-alert-icon { color: #ffa726; }" +
+            ".wf-alert.wf-st-info { border-color: rgba(128,128,128,.45); background: rgba(128,128,128,.10); } .wf-alert.wf-st-info .wf-alert-icon { opacity: .7; }" +
+            ".wf-chain-own-colors .wf-chain-dialog { background: #303030; color: #edece7; }" +
+            ".wf-chain-body:last-child { padding-bottom: 12px; }";
         document.head.appendChild(css);
     }
 
@@ -142,8 +639,306 @@
         var v = bar.querySelector(".value");
         var c = v ? getComputedStyle(v).backgroundColor : "";
         var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)/.exec(c || "");
-        var rgb = m ? m[1] + "," + m[2] + "," + m[3] : "255,255,255";
-        return { played: "rgb(" + rgb + ")", rest: "rgba(" + rgb + ",.4)", paused: "rgba(" + rgb + ",.3)" };
+        return { rgb: m ? m[1] + "," + m[2] + "," + m[3] : "255,255,255" };
+    }
+
+    function percentile(sorted, p) {
+        return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * p)))];
+    }
+
+    // the dynamics (peak to RMS in dB) of every point, null in silence, averaged over opts.dynsmooth seconds;
+    // w.crestRaw keeps the values before averaging (the color scale per track)
+    function crestSeries(w) {
+        var n = w.rms.length, per = curDuration > 0 ? curDuration / n : 0;
+        var win = opts.dynsmooth > 0 && per > 0 ? Math.max(1, Math.round(opts.dynsmooth / per)) : 1;
+        if (w.crest && w.crestWin === win) {
+            return w.crest;
+        }
+        var raw = w.rms.map(function (r, i) { return r > SILENCE_LEVEL ? 20 * Math.log10(Math.max(w.peak[i], r) / r) : null; });
+        var out = raw;
+        if (win > 1) {
+            var half = Math.floor(win / 2);
+            out = raw.map(function (c, i) {
+                if (null === c) {
+                    return null;
+                }
+                var sum = 0, k = 0;
+                for (var j = Math.max(0, i - half); j <= Math.min(n - 1, i + half); ++j) {
+                    if (null !== raw[j]) {
+                        sum += raw[j];
+                        ++k;
+                    }
+                }
+                return sum / k;
+            });
+        }
+        w.crestRaw = raw;
+        w.crest = out;
+        w.crestWin = win;
+        return out;
+    }
+
+    // [red, green] in dB: the fixed limits, or the range of the track or the album (its quiet 10% to its 90%)
+    function dynRange(w) {
+        var lo = +opts.dynlow, hi = +opts.dynhigh;
+        if (!(hi > lo)) {
+            lo = 6;
+            hi = 18;
+        }
+        var r = null;
+        if ("album" == opts.dynscale && w.albumCrest) {
+            r = w.albumCrest.slice();
+        } else if ("track" == opts.dynscale || "album" == opts.dynscale) {    // (album: until every track is measured)
+            var v = (w.crestRaw || []).filter(function (c) { return null !== c; }).sort(function (a, b) { return a - b; });
+            if (v.length) {
+                r = [percentile(v, 0.1), percentile(v, 0.9)];
+            }
+        }
+        if (r) {
+            var mid = (r[0] + r[1]) / 2;
+            if (r[1] - r[0] < CREST_SPREAD) {
+                r = [mid - CREST_SPREAD / 2, mid + CREST_SPREAD / 2];
+            }
+            return r;
+        }
+        return [lo, hi];
+    }
+
+    // the fill of one bar (or piece of contour or strip): o.color theme | loudness | heat | dynamics; dim 1 for the played
+    // part, less for the rest; layer 1 for the RMS, PEAK_ALPHA for the peaks behind it
+    function paint(col, o, rms, peak, dim, layer, strip, crest) {
+        var a = dim * layer, kind = o.color;
+        if ("dynamics" == kind) {
+            if (null == crest) {
+                return "rgba(" + col.rgb + "," + (0.12 * a).toFixed(3) + ")";    // silence: no color
+            }
+            var hue = Math.round(120 * Math.max(0, Math.min(1, (crest - o.dyn[0]) / (o.dyn[1] - o.dyn[0]))));
+            return "hsla(" + hue + ",75%,50%," + a.toFixed(3) + ")";
+        }
+        var db = toDb(rms), l = null === db || !o.loud ? 0 : Math.max(0, Math.min(1, (db - o.loud.lo) / (o.loud.hi - o.loud.lo)));
+        if ("heat" == kind) {
+            return "hsla(" + Math.round(240 - 240 * l) + ",80%,50%," + a.toFixed(3) + ")";    // blue, yellow, red
+        }
+        if ("loudness" == kind || strip) {
+            a *= strip ? 0.08 + 0.92 * l : 0.15 + 0.85 * l;
+        }
+        return "rgba(" + col.rgb + "," + a.toFixed(3) + ")";
+    }
+
+    function dimOf(done, playing) {
+        return done ? 1 : playing ? 0.4 : 0.3;
+    }
+
+    function pill(g, x, y, bw, h) {
+        if (g.roundRect) {
+            g.beginPath();
+            g.roundRect(x, y, bw, h, bw / 2);
+            g.fill();
+        } else {
+            g.fillRect(x, y, bw, h);
+        }
+    }
+
+    // the highest rms and peak per bar, and the average dynamics (null: silence)
+    function perBar(w, bars, crest) {
+        var n = w.rms.length, rms = [], peak = [], cr = [], ch = w.stereo ? { pl: [], pr: [], rl: [], rr: [] } : null;
+        for (var i = 0; i < bars; ++i) {
+            var a = Math.floor(i * n / bars), b = Math.max(a + 1, Math.floor((i + 1) * n / bars)), r = 0, p = 0, cs = 0, ck = 0;
+            for (var j = a; j < b && j < n; ++j) {
+                r = Math.max(r, w.rms[j]);
+                p = Math.max(p, w.peak[j]);
+                if (crest && null !== crest[j]) {
+                    cs += crest[j];
+                    ++ck;
+                }
+            }
+            rms.push(r);
+            peak.push(p);
+            cr.push(ck ? cs / ck : null);
+            if (ch) {
+                var pl = 0, pr = 0, rl = 0, rr = 0;
+                for (var q = a; q < b && q < n; ++q) {
+                    pl = Math.max(pl, w.peakL[q]);
+                    pr = Math.max(pr, w.peakR[q]);
+                    rl = Math.max(rl, w.rmsL[q]);
+                    rr = Math.max(rr, w.rmsR[q]);
+                }
+                ch.pl.push(pl);
+                ch.pr.push(pr);
+                ch.rl.push(rl);
+                ch.rr.push(rr);
+            }
+        }
+        return { rms: rms, peak: peak, crest: cr, ch: ch };
+    }
+
+    function drawBars(g, W, H, v, col, played, playing, o) {
+        var bars = v.rms.length, step = W / bars, bw = Math.max(1, Math.round(step * 0.6));
+        for (var i = 0; i < bars; ++i) {
+            var x = Math.round(i * step), dim = dimOf(i < played, playing);
+            if (opts.silence && v.rms[i] <= SILENCE_LEVEL) {
+                continue;    // silence: the dotted line of drawMarks
+            }
+            for (var k = 0; k < o.lay.length; ++k) {
+                var h = Math.max(3, Math.round(H * o.lay[k][0][i]));
+                var y = "bottom" == o.shape ? H - h : Math.round((H - h) / 2);
+                g.fillStyle = paint(col, o, v.rms[i], v.peak[i], dim, o.lay[k][1], false, v.crest[i]);
+                pill(g, x, y, bw, h);
+            }
+        }
+    }
+
+    // stereo: the left channel up from the middle, the right one down; o.lay holds [[up 0..1], [down 0..1], alpha]
+    function drawStereo(g, W, H, v, col, played, playing, o) {
+        var bars = v.rms.length, step = W / bars, bw = Math.max(1, Math.round(step * 0.6)), mid = Math.round(H / 2);
+        for (var i = 0; i < bars; ++i) {
+            var x = Math.round(i * step), dim = dimOf(i < played, playing);
+            if (opts.silence && v.rms[i] <= SILENCE_LEVEL) {
+                continue;
+            }
+            for (var k = 0; k < o.lay.length; ++k) {
+                var up = Math.max(1, Math.round((mid - 1) * o.lay[k][0][i])), down = Math.max(1, Math.round((H - mid - 1) * o.lay[k][1][i]));
+                g.fillStyle = paint(col, o, v.rms[i], v.peak[i], dim, o.lay[k][2], false, v.crest[i]);
+                g.fillRect(x, mid - 1 - up, bw, up);
+                g.fillRect(x, mid + 1, bw, down);
+            }
+        }
+        // "L" and "R" over the start (not before it: the bar's width is the track's length, for seeking and the tooltip)
+        if (!opts.lrlabels) {
+            return;
+        }
+        var fs = Math.max(7, Math.min(10, Math.floor(H / 2) - 3));
+        g.font = "bold " + fs + "px " + MONO;
+        g.textBaseline = "middle";
+        g.textAlign = "center";
+        [["L", mid / 2], ["R", mid + (H - mid) / 2]].forEach(function (t) {
+            g.fillStyle = "rgba(0,0,0,.55)";
+            g.fillRect(0, Math.round(t[1] - fs / 2 - 1), fs + 3, fs + 2);
+            g.fillStyle = "rgb(" + col.rgb + ")";
+            g.fillText(t[0], (fs + 3) / 2, t[1] + 0.5);
+        });
+    }
+
+    // filled outline around the middle. Theme color: one shape, the played part in the full color (clip);
+    // the other colors: the outline as a clip, filled bar by bar in the color of each bar (pixel-aligned
+    // rectangles, so no seams and no overlap of the transparent colors)
+    function drawContour(g, W, H, v, col, pct, playing, o) {
+        var bars = v.rms.length, step = W / bars, px = W * pct / 100;
+        function half(f) {
+            return Math.max(1, H * f) / 2;
+        }
+        function outline(fs) {
+            g.beginPath();
+            g.moveTo(0, H / 2);
+            for (var i = 0; i < bars; ++i) {
+                g.lineTo(i * step + step / 2, H / 2 - half(fs[i]));
+            }
+            g.lineTo(W, H / 2);
+            for (var j = bars - 1; j >= 0; --j) {
+                g.lineTo(j * step + step / 2, H / 2 + half(fs[j]));
+            }
+            g.closePath();
+        }
+        function clipped(x, w, fill) {
+            g.save();
+            g.beginPath();
+            g.rect(x, 0, w, H);
+            g.clip();
+            fill();
+            g.restore();
+        }
+        o.lay.forEach(function (l) {
+            if ("theme" == o.color) {
+                clipped(px, W - px, function () { g.fillStyle = paint(col, { color: "theme" }, 0, 0, dimOf(false, playing), l[1]); outline(l[0]); g.fill(); });
+                clipped(0, px, function () { g.fillStyle = paint(col, { color: "theme" }, 0, 0, 1, l[1]); outline(l[0]); g.fill(); });
+                return;
+            }
+            g.save();
+            outline(l[0]);
+            g.clip();
+            for (var i = 0; i < bars; ++i) {
+                var x0 = Math.round(i * step), x1 = Math.round((i + 1) * step);
+                g.fillStyle = paint(col, o, v.rms[i], v.peak[i], dimOf(i * step + step / 2 < px, playing), l[1], false, v.crest[i]);
+                g.fillRect(x0, 0, Math.max(1, x1 - x0), H);
+            }
+            g.restore();
+        });
+    }
+
+    // the flat strip of STRIP_H px: the strength of the color (theme, loudness) or peak to RMS as a color (dynamics)
+    function drawStrip(g, W, H, v, col, pct, playing, o) {
+        var bars = v.rms.length, step = W / bars, y = Math.round((H - STRIP_H) / 2), px = Math.round(W * pct / 100);
+        for (var i = 0; i < bars; ++i) {
+            var x0 = Math.round(i * step), x1 = Math.round((i + 1) * step);
+            g.fillStyle = paint(col, o, v.rms[i], v.peak[i], dimOf(x1 <= px, playing), 1, true, v.crest[i]);
+            g.fillRect(x0, y, Math.max(1, x1 - x0), STRIP_H);
+        }
+        g.fillStyle = "rgb(" + col.rgb + ")";
+        g.fillRect(Math.min(W - 2, Math.max(0, px - 1)), Math.max(0, y - 3), 2, STRIP_H + 6);    // play position
+    }
+
+    // silence runs [[from, to], ...] and the loudest point (index in rms[]), for a track of dur seconds
+    function marks(w, dur) {
+        if (w.marks && w.marks.dur == dur) {
+            return w.marks;
+        }
+        var n = w.rms.length, per = dur > 0 ? dur / n : 0, m = { dur: dur, silence: [], loudest: -1, half: 0 };
+        if (per > 0) {
+            for (var i = 0; i < n; ++i) {
+                if (w.rms[i] > SILENCE_LEVEL) {
+                    continue;
+                }
+                var j = i;
+                while (j + 1 < n && w.rms[j + 1] <= SILENCE_LEVEL) {
+                    ++j;
+                }
+                if ((j - i + 1) * per >= SILENCE_SECS) {
+                    m.silence.push([i, j]);
+                }
+                i = j;
+            }
+            if (dur >= 20) {
+                var win = Math.max(1, Math.round(LOUDEST_SECS / per)), sum = 0, best = -1;
+                for (var k = 0; k < n; ++k) {
+                    sum += w.rms[k] * w.rms[k];
+                    if (k >= win) {
+                        sum -= w.rms[k - win] * w.rms[k - win];
+                    }
+                    if (k >= win - 1 && sum > best) {
+                        best = sum;
+                        m.loudest = k - Math.floor(win / 2);
+                    }
+                }
+                m.half = Math.max(1, Math.floor(win / 2));
+            }
+        }
+        w.marks = m;
+        return m;
+    }
+
+    function drawMarks(g, W, H, w, col, sh) {
+        var m = marks(w, curDuration), n = w.rms.length;
+        if (opts.silence) {
+            // a fine dotted line on the zero line (the bars are left out there, see drawBars)
+            var y = "bottom" == sh ? H - 2 : "strip" == sh ? Math.round(H / 2) : Math.round(H / 2) - 0.75;
+            g.fillStyle = "rgba(" + col.rgb + ",.55)";
+            m.silence.forEach(function (r) {
+                var x0 = Math.round(r[0] * W / n), x1 = Math.round((r[1] + 1) * W / n);
+                for (var x = x0 + 2; x < x1 - 1; x += 4) {
+                    g.fillRect(x, y, 1.5, 1.5);
+                }
+            });
+        }
+        if (opts.loudest && m.loudest >= 0) {
+            var x = (m.loudest + 0.5) * W / n;
+            g.fillStyle = "strip" == sh ? "rgb(" + col.rgb + ")" : "rgba(" + col.rgb + ",.9)";
+            g.beginPath();
+            g.moveTo(x - 4, 0);
+            g.lineTo(x + 4, 0);
+            g.lineTo(x, 5);
+            g.closePath();
+            g.fill();
+        }
     }
 
     function draw(bar, w, pct, playing) {
@@ -157,11 +952,19 @@
         if (!W || !H) {
             return;
         }
+        var sh = shape(), strip = "strip" == sh;
         var dpr = window.devicePixelRatio || 1;
-        var bars = Math.max(40, Math.floor(W / BAR_PX));
+        var bars = strip ? Math.max(40, Math.min(w.rms.length, Math.floor(W / STRIP_PX))) : Math.max(40, Math.floor(W / BAR_PX));
         var played = Math.round(bars * Math.min(100, Math.max(0, pct)) / 100);
         var col = colors(bar);
-        var key = [w.max, w.rms.length, W, H, dpr, played, playing, col.played].join("|");
+        // contour and strips follow the position to the pixel, the bars per bar
+        var at = "contour" == sh || strip ? Math.round(W * Math.min(100, Math.max(0, pct)) / 100) : played;
+        var o = { shape: sh, color: color(), layers: opts.layers, scale: opts.scale, loud: w.loud, barheight: barheight() };
+        o.max = "peakrms" == o.layers ? w.maxPeak : w.max;
+        var crest = crestSeries(w);
+        o.dyn = dynRange(w);
+        var key = [w.max, w.rms.length, w.stereo, W, H, dpr, at, playing, col.rgb, sh, o.color, o.layers, o.scale, o.barheight,
+            o.dyn.join(","), w.crestWin, opts.silence, opts.loudest, opts.lrlabels, Math.round(curDuration)].join("|");
         if (key == c.wfKey) {
             return;
         }
@@ -175,23 +978,30 @@
         var g = c.getContext("2d");
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, W, H);
-        var n = w.rms.length, step = W / bars, bw = Math.max(1, Math.round(step * 0.6));
-        for (var i = 0; i < bars; ++i) {
-            var a = Math.floor(i * n / bars), b = Math.max(a + 1, Math.floor((i + 1) * n / bars)), v = 0;
-            for (var j = a; j < b && j < n; ++j) {
-                v = Math.max(v, w.rms[j]);
-            }
-            var h = Math.max(3, Math.round(H * Math.min(1, v / w.max)));
-            var x = Math.round(i * step), y = Math.round((H - h) / 2);
-            g.fillStyle = i < played ? col.played : playing ? col.rest : col.paused;
-            if (g.roundRect) {
-                g.beginPath();
-                g.roundRect(x, y, bw, h, bw / 2);
-                g.fill();
-            } else {
-                g.fillRect(x, y, bw, h);
-            }
+        var v = perBar(w, bars, crest);
+        if ("stereo" == sh && v.ch) {
+            var crestFrac = function (p, r) { return r > SILENCE_LEVEL ? Math.min(1, 20 * Math.log10(Math.max(p, r) / r) / CREST_HEIGHT) : 0; };
+            var lv = function (vals, max) { return vals.map(function (x) { return level(x, o.scale, max); }); };
+            var m = "peakrms" == o.layers ? w.maxPeak : w.maxRmsLR;
+            o.lay = "crest" == o.barheight ? [[v.ch.pl.map(function (p, i) { return crestFrac(p, v.ch.rl[i]); }), v.ch.pr.map(function (p, i) { return crestFrac(p, v.ch.rr[i]); }), 1]]
+                : "peakrms" == o.layers ? [[lv(v.ch.pl, m), lv(v.ch.pr, m), PEAK_ALPHA], [lv(v.ch.rl, m), lv(v.ch.rr, m), 1]]
+                : [[lv(v.ch.rl, m), lv(v.ch.rr, m), 1]];
+        } else if ("crest" == o.barheight) {
+            o.lay = [[v.crest.map(function (c) { return null === c ? 0 : Math.min(1, c / CREST_HEIGHT); }), 1]];
+        } else {
+            var f = function (vals) { return vals.map(function (x) { return level(x, o.scale, o.max); }); };
+            o.lay = "peakrms" == o.layers ? [[f(v.peak), PEAK_ALPHA], [f(v.rms), 1]] : [[f(v.rms), 1]];
         }
+        if (strip) {
+            drawStrip(g, W, H, v, col, pct, playing, o);
+        } else if ("stereo" == sh && v.ch) {
+            drawStereo(g, W, H, v, col, played, playing, o);
+        } else if ("contour" == sh) {
+            drawContour(g, W, H, v, col, pct, playing, o);
+        } else {
+            drawBars(g, W, H, v, col, played, playing, o);
+        }
+        drawMarks(g, W, H, w, col, sh);
     }
 
     // "DR12" at the end of the format line; Material only changes the text of that line, so the element is added
@@ -210,11 +1020,15 @@
             if (!el) {
                 el = document.createElement("span");
                 el.className = "wf-dr";
+                el.addEventListener("click", openMenu);
                 t.appendChild(el);
             }
-            var text = " \u2022 DR" + dr;
-            var tip = "Dynamic range DR" + dr + (null !== w.albumDr ? ", album DR" + w.albumDr : "") +
-                (null !== w.drPeak ? ", peak " + w.drPeak.toFixed(1) + " dBFS" : "");
+            var text = " • DR" + dr;
+            var tip = T.dr + " DR" + dr + (null !== w.albumDr ? ", " + T.album + " DR" + w.albumDr : "") +
+                (null !== w.drPeak ? ", " + T.peak + " " + fmtDbNum(w.drPeak, 1) : "") +
+                (null != w.loudAvg ? "\n" + T.average + " " + fmtDbNum(w.loudAvg, 1) +
+                    (null != w.albumLoud ? ", " + T.album + " " + fmtDbNum(w.albumLoud, 1) : "") : "") +
+                "\n" + T.measured[w.stereo ? "stereo" : "mono"] + "\n" + T.menu;
             if (el.textContent != text) {
                 el.textContent = text;
             }
@@ -224,16 +1038,723 @@
         }
     }
 
+    // " • −14 dB" at the end of the format line on the Now Playing page: the level at the play position
+    function showLevel(w, pct) {
+        var techs = document.querySelectorAll(".np-tech");
+        var on = opts.livedb && w && "ok" == w.state;
+        for (var i = 0; i < techs.length; ++i) {
+            var t = techs[i], el = t.querySelector(".wf-lvl");
+            if (!on || !t.textContent.trim().length) {
+                if (el) {
+                    el.remove();
+                }
+                continue;
+            }
+            if (!el) {
+                el = document.createElement("span");
+                el.className = "wf-lvl";
+                el.title = T.level;
+            }
+            if (el.parentNode !== t) {
+                t.appendChild(el);
+            }
+            var idx = Math.min(w.rms.length - 1, Math.max(0, Math.floor(w.rms.length * pct / 100)));
+            var text = " • " + fmtDb(w.rms[idx], 0);
+            if (el.textContent != text) {
+                el.textContent = text;
+            }
+        }
+    }
+
+    // the order at the end of the format line: DR, level
+    function arrange() {
+        var techs = document.querySelectorAll(".np-tech, .np-bar-tech");
+        for (var i = 0; i < techs.length; ++i) {
+            var t = techs[i];
+            var els = [".wf-dr", ".wf-lvl", ".wf-chain"].map(function (q) { return t.querySelector(q); }).filter(Boolean);
+            var kids = t.childNodes, ok = kids.length >= els.length;
+            for (var k = 0; ok && k < els.length; ++k) {
+                ok = kids[kids.length - els.length + k] === els[k];
+            }
+            if (!ok) {
+                els.forEach(function (e) { t.appendChild(e); });
+            }
+        }
+    }
+
+    // the DR values of the queue and the browse pages. Material's lists are RecycleScrollers (their pool of views
+    // is in the same order as the row elements; a grid row holds its covers in item.items) or, for short lists,
+    // rows with id "item<index>"
+    function drColor(dr) {
+        return "hsl(" + Math.round(120 * Math.max(0, Math.min(1, (dr - 5) / 9))) + ",70%,50%)";    // DR5 red .. DR14 green
+    }
+
+    function scrollers(vm) {
+        return ((vm && vm.$children) || []).filter(function (c) { return Array.isArray(c.pool) && c.$refs && c.$refs.wrapper; });
+    }
+
+    // the badge in el (cls: wf-qdr queue, wf-bdr list, wf-gdr cover), or none when dr is null
+    function badge(el, cls, dr, where) {
+        var b = el.querySelector("." + cls);
+        if (null == dr) {
+            if (b) {
+                b.remove();
+            }
+            return;
+        }
+        if (!b) {
+            b = document.createElement("span");
+            b.className = cls;
+        }
+        if ("before" == where && b.parentNode !== el) {
+            el.insertBefore(b, el.firstChild);
+        } else if ("before" != where && b.parentNode !== el) {
+            el.appendChild(b);
+        }
+        var text = "DR" + Math.round(dr);
+        if (b.textContent != text) {
+            b.textContent = text;
+            b.style.color = drColor(dr);
+        }
+    }
+
+    function removeAll(cls) {
+        var all = document.querySelectorAll("." + cls);
+        for (var i = 0; i < all.length; ++i) {
+            all[i].remove();
+        }
+    }
+
+    function showDrBadges() {
+        if (Date.now() < queueAsked + QUEUE_MS) {
+            return;
+        }
+        queueAsked = Date.now();
+        var missing = { track: [], album: [] };
+        // the DR of a Material item (album_id:N or track_id:N, maybe with "@idx..."), undefined while asked
+        function drOf(item) {
+            var m = item && item.id && /^(album|track)_id:(\d+)/.exec("" + item.id);
+            if (!m) {
+                return null;
+            }
+            var cache = "album" == m[1] ? albumDr : queueDr, id = +m[2], dr = cache[id];
+            if (undefined === dr && missing[m[1]].indexOf(id) < 0) {
+                missing[m[1]].push(id);
+            }
+            return undefined === dr ? null : dr;
+        }
+        // the queue: the tracks, before their length
+        if (!opts.queuedr) {
+            removeAll("wf-qdr");
+        } else {
+            scrollers(findVm(app, "lms-queue")).forEach(function (sc) {
+                var views = sc.pool, els = sc.$refs.wrapper.children;
+                if (views.length != els.length) {
+                    return;
+                }
+                for (var i = 0; i < views.length; ++i) {
+                    var view = views[i], item = view.item, time = els[i].querySelector(".pq-time");
+                    if (!time) {
+                        continue;
+                    }
+                    var id = item && item.isLocal && view.nr && view.nr.used ? parseInt(("" + item.key).split(".")[0], 10) : NaN;
+                    var dr = id > 0 ? queueDr[id] : undefined;
+                    if (id > 0 && undefined === dr && missing.track.indexOf(id) < 0) {
+                        missing.track.push(id);
+                    }
+                    badge(time, "wf-qdr", undefined === dr ? null : dr, "before");
+                }
+            });
+        }
+        // the browse pages: the tracks, and the album on its own page and its "More info" page
+        if (!opts.browsedr) {
+            removeAll("wf-bdr");
+        } else {
+            var browse = findVm(app, "lms-browse");
+            var exact = function (id, kind) {    // album_id:N or track_id:N (Material may add "@idx..."), not "album_id:N.3"
+                var m = id && new RegExp("^" + kind + "_id:(\\d+)(?:@idx\\d+)?$").exec("" + id);
+                return m ? +m[1] : null;
+            };
+            var albumOf = function (id) {
+                var dr = albumDr[id];
+                if (undefined === dr && missing.album.indexOf(id) < 0) {
+                    missing.album.push(id);
+                }
+                return undefined === dr ? null : dr;
+            };
+            var trackRow = function (row, item) {
+                var id = exact(item && item.id, "track"), dr = null;
+                if (null !== id) {
+                    dr = queueDr[id];
+                    if (undefined === dr && missing.track.indexOf(id) < 0) {
+                        missing.track.push(id);
+                    }
+                }
+                var time = row.querySelector(".browse-time");
+                if (time) {
+                    badge(time, "wf-bdr", undefined === dr ? null : dr, "before");
+                }
+            };
+            var rows = [];    // [element, item] of every row on the page
+            var scs = scrollers(browse);
+            scs.forEach(function (sc) {
+                var views = sc.pool, els = sc.$refs.wrapper.children;
+                if (views.length != els.length) {
+                    return;
+                }
+                for (var i = 0; i < views.length; ++i) {
+                    var item = views[i].nr && views[i].nr.used ? views[i].item : null;
+                    if (item && !Array.isArray(item.items)) {    // (a grid row holds covers: an overview, no DR)
+                        rows.push([els[i], item]);
+                    }
+                }
+            });
+            if (browse && !scs.length && Array.isArray(browse.items) && browse.$el && browse.$el.querySelector) {
+                for (var k = 0; k < browse.items.length; ++k) {
+                    var row = browse.$el.querySelector("#item" + k);
+                    if (row) {
+                        rows.push([row, browse.items[k]]);
+                    }
+                }
+            }
+            rows.forEach(function (r) {
+                trackRow(r[0], r[1]);
+            });
+            // the page of an album (its tracks are listed): the album DR after the title in the header
+            var cur = browse && browse.current, album = cur ? exact(cur.id, "album") : null;
+            var items = (browse && Array.isArray(browse.items)) ? browse.items : [];
+            var isAlbumPage = null !== album && items.some(function (it) { return null !== exact(it && it.id, "track"); });
+            var titles = browse && browse.$el && browse.$el.querySelectorAll ? browse.$el.querySelectorAll(".subtoolbar-title") : [];
+            for (var t = 0; t < titles.length; ++t) {
+                badge(titles[t], "wf-bdr", isAlbumPage ? albumOf(album) : null, "after");
+            }
+            // its "More info" page: the lines are album_id:N.<n>; the album DR only after "Album: <the title of the album>"
+            var info = null;
+            items.forEach(function (it) {
+                var m = it && it.id && /^album_id:(\d+)\.\d+$/.exec("" + it.id);
+                if (m) {
+                    info = +m[1];
+                }
+            });
+            // the title of the page, with and without " (year)" (Material adds the year to the title of an album)
+            var head = browse && browse.headerTitle ? ("" + browse.headerTitle).trim() : "";
+            var heads = head.length ? [head, head.replace(/\s*\(\d{4}\)$/, "")] : [];
+            rows.forEach(function (r) {
+                var title = r[0].querySelector(".v-list__tile__title");
+                if (!title) {
+                    return;
+                }
+                var text = (r[1] && r[1].title ? ("" + r[1].title).replace(/<[^>]*>/g, "") : "").trim();
+                var isAlbumLine = null !== info && heads.some(function (h) { return h.length && text.length > h.length && text.slice(-h.length - 2) == ": " + h; });
+                badge(title, "wf-bdr", isAlbumLine ? albumOf(info) : null, "after");
+            });
+        }
+        removeAll("wf-gdr");    // (covers had a badge in 0.6.10.11)
+        if ((missing.track.length || missing.album.length) && !queueBusy) {
+            queueBusy = true;
+            var tracks = missing.track.slice(0, QUEUE_BATCH), albums = missing.album.slice(0, QUEUE_BATCH);
+            var cmd = ["waveform", "drs"];
+            if (tracks.length) {
+                cmd.push("track_ids:" + tracks.join(","));
+            }
+            if (albums.length) {
+                cmd.push("album_ids:" + albums.join(","));
+            }
+            lmsCommand("", cmd).then(function (resp) {
+                var res = (resp && resp.data && resp.data.result) || {}, got = res.drs || {}, alb = res.album_drs || {};
+                tracks.forEach(function (id) {
+                    queueDr[id] = undefined === got[id] ? null : +got[id];
+                });
+                albums.forEach(function (id) {
+                    albumDr[id] = undefined === alb[id] ? null : +alb[id];
+                });
+            }).catch(function () {}).then(function () {
+                queueBusy = false;
+                queueAsked = 0;
+            });
+        }
+    }
+
+    // ---------------------------------------------------------------- the signal chain (setting "chain")
+    // ["waveform","chain"] for the current player: asked when the track or the player changes, every CHAIN_MS, and
+    // every CHAIN_OPEN_MS while the overview is open. A mark after the DR value (✓ / ⚠) opens it.
+    function askChain(cur) {
+        var player = np && np.$store && np.$store.state && np.$store.state.player;
+        if (!opts.chain || !player) {
+            chainData = null;
+            closeChain();
+            return;
+        }
+        var key = player.id + "|" + (cur && cur.url);
+        if (key != chainKey) {
+            chainKey = key;
+            chainAsked = 0;
+        }
+        if (chainBusy || Date.now() < chainAsked + (chainEl ? CHAIN_OPEN_MS : CHAIN_MS)) {
+            return;
+        }
+        chainAsked = Date.now();
+        chainBusy = true;
+        var asked = key;
+        lmsCommand(player.id, ["waveform", "chain"]).then(function (resp) {
+            var c = resp && resp.data && resp.data.result && resp.data.result.chain;
+            if (asked == chainKey) {
+                chainData = c && !c.error ? c : null;
+                if (chainEl) {
+                    renderChain();
+                }
+            }
+        }).catch(function () {}).then(function () {
+            chainBusy = false;
+        });
+    }
+
+    function activeWarnings() {
+        return ((chainData && chainData.warnings) || []).filter(function (w) { return !w.ignored; });
+    }
+
+    function chainLevel() {
+        var w = activeWarnings()[0];
+        return w && "info" != w.level ? w.level : "ok";
+    }
+
+    // a kind of warning ignored for this player, or no longer (kept on the server)
+    function ignoreWarning(code, on) {
+        var player = np && np.$store && np.$store.state && np.$store.state.player;
+        if (!player) {
+            return;
+        }
+        (chainData && chainData.warnings || []).forEach(function (w) {
+            if (w.code == code) {
+                w.ignored = on ? 1 : 0;    // at once on screen; the next answer confirms it
+            }
+        });
+        renderChain();
+        lmsCommand(player.id, ["waveform", "chainignore", "code:" + code, "on:" + (on ? 1 : 0)]).catch(function () {}).then(function () {
+            chainAsked = 0;
+        });
+    }
+
+    function showChainDot() {
+        var techs = document.querySelectorAll(".np-tech");
+        for (var i = 0; i < techs.length; ++i) {
+            var t = techs[i], el = t.querySelector(".wf-chain");
+            if (!opts.chain || !chainData || !t.textContent.trim().length) {
+                if (el) {
+                    el.remove();
+                }
+                continue;
+            }
+            if (!el) {
+                el = document.createElement("span");
+                el.className = "wf-chain";
+                el.addEventListener("click", openChain);
+            }
+            if (el.parentNode !== t) {
+                t.appendChild(el);
+            }
+            var lv = chainLevel(), text = ICONS[lv];
+            var first = activeWarnings()[0];
+            var tip = T.chain.title + ": " + ("ok" == lv ? T.chain.ok : warnText(first).text);
+            if (el.textContent != text) {
+                el.textContent = text;
+            }
+            if (el.title != tip) {
+                el.title = tip;
+            }
+            el.className = "wf-chain wf-chain-" + lv;
+        }
+    }
+
+    function closeChain() {
+        if (chainEl) {
+            chainEl.remove();
+            chainEl = null;
+        }
+    }
+
+    function openChain(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMenu();
+        if (chainEl) {
+            closeChain();
+            return;
+        }
+        var appEl = document.querySelector("[data-app]") || document.querySelector(".application") || document.querySelector(".v-application");
+        chainTheme = appEl && appEl.classList && appEl.classList.contains("theme--light") ? "theme--light" : "theme--dark";
+        chainEl = document.createElement("div");
+        chainEl.className = "wf-chain-root";
+        chainEl.appendChild(node("div", "v-overlay v-overlay--active"));
+        var content = node("div", "v-dialog__content v-dialog__content--active");
+        content.addEventListener("click", function (e) {
+            if (e.target === content) {
+                closeChain();
+            }
+        });
+        chainEl.appendChild(content);
+        if (!appEl) {
+            chainEl.className += " wf-chain-own-colors";
+        }
+        (appEl || document.body).appendChild(chainEl);
+        renderChain();
+        chainAsked = 0;    // fresh data (and the receiver's status) while it is open
+    }
+
+    function node(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) {
+            e.className = cls;
+        }
+        if (undefined !== text && null !== text) {
+            e.textContent = "" + text;
+        }
+        return e;
+    }
+
+    // Material Icons (Material Skin loads the font): status and the steps of the chain
+    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd",
+        file: "\ue030", lms: "\ue875", dsp: "\ue429", stream: "\ue8d4", player: "\ue32d", airplay: "\ue055", upnp: "\ue307", amp: "\ue049" };
+
+    var FORMATS = { flc: "FLAC", alc: "ALAC", wav: "WAV", aif: "AIFF", pcm: "PCM", mp3: "MP3", aac: "AAC", mp4: "AAC", ogg: "Ogg Vorbis",
+        ops: "Opus", ogf: "Ogg FLAC", wma: "WMA", ape: "APE", wvp: "WavPack", dsf: "DSF", dff: "DFF" };
+
+    function fmtFormat(f) {
+        return f ? FORMATS[f] || ("" + f).toUpperCase() : "?";
+    }
+
+    function fmtNum(n, d) {
+        var s = (+n).toFixed(d);
+        return T.comma ? s.replace(".", ",") : s;
+    }
+
+    function fmtRate(r) {
+        r = +r;
+        return r ? (r % 1000 ? fmtNum(r / 1000, 1) : fmtNum(r / 1000, 0)) + " kHz" : "";
+    }
+
+    function fmtGain(db) {
+        db = +db;
+        return (db < 0 ? "−" : db > 0 ? "+" : "") + fmtNum(Math.abs(db), 1) + " dB";
+    }
+
+    function fmtKbps(b) {
+        b = +b;
+        return b > 0 ? Math.round(b > 10000 ? b / 1000 : b) + " kb/s" : "";
+    }
+
+    // the bridge's <mode> in words: "flc,r:44100,s:24,flow" -> "FLAC, 24 bit / 44,1 kHz" (flow is said elsewhere)
+    function fmtMode(m) {
+        var parts = ("" + (m || "auto")).split(","), codec = parts[0].split(":")[0], rate = null, max = false, bits = null;
+        parts.slice(1).forEach(function (x) {
+            var r = /^r:(-?)(\d+)$/.exec(x), z = /^s:(\d+)$/.exec(x);
+            if (r) {
+                max = "-" == r[1];
+                rate = +r[2];
+            } else if (z) {
+                bits = +z[1];
+            }
+        });
+        var C = T.chain, name = { auto: C.modeAuto, thru: C.modeThru, flc: "FLAC", pcm: "PCM", wav: "WAV", aif: "AIFF", mp3: "MP3", aac: "AAC" }[codec] || codec;
+        var tech = [bits ? bits + " bit" : "", rate ? (max ? C.max + " " : "") + fmtRate(rate) : ""].filter(Boolean).join(" / ");
+        return tech ? name + ", " + tech : name;
+    }
+
+    function fmtTech(o) {
+        return [fmtFormat(o.format), [o.bits ? o.bits + " bit" : "", fmtRate(o.rate)].filter(Boolean).join(" / ")].filter(Boolean).join(", ");
+    }
+
+    // the text and the advice of a warning, with its values filled in
+    function warnText(w) {
+        var a = (w && w.args) || {}, t = T.chain.warn[w && w.code] || [w && w.code, ""];
+        var fill = function (s) {
+            return ("" + s).replace(/\{(\w+)\}/g, function (m, k) {
+                var v = a[k];
+                if (undefined === v || null === v) {
+                    return "?";
+                }
+                if ("from" == k || "to" == k) {
+                    return /^\d+$/.test("" + v) ? (+v >= 1000 ? fmtRate(v) : v) : fmtFormat(v);
+                }
+                if ("rate" == k || "max" == k) {
+                    return fmtRate(v);
+                }
+                return "" + v;
+            });
+        };
+        return { text: fill(t[0]), fix: t[1] ? fill(t[1]) : "" };
+    }
+
+    function chainBlocks(c) {
+        var C = T.chain, f = c.file || {}, s = c.stream || {}, l = c.lms || {}, d = c.dsp || {}, p = c.player || {};
+        var b = c.bridge, a = c.amp, through = "squeezedsp" == c.route, blocks = [];
+        var rgNames = C.rgModes;
+        blocks.push({ key: "file", title: C.blocks.file, lines: f.format ? [fmtTech(f), fmtKbps(f.bitrate), undefined != f.dr ? "DR" + Math.round(f.dr) : null,
+            f.remote ? C.stream : null] : [C.nothing] });
+        var lms = [C.rg + ": " + (rgNames[l.rg_mode] || rgNames[0])];
+        if (undefined != l.rg_applied && null !== l.rg_applied && l.rg_mode) {
+            lms.push(C.applied + " " + fmtGain(l.rg_applied));
+        }
+        if (undefined != p.volume && null !== p.volume) {
+            lms.push(C.volume + " " + Math.abs(Math.round(p.volume)) + "%" + (p.volume < 0 ? " (" + C.muted + ")" : ""));
+        }
+        blocks.push({ key: "lms", title: "Lyrion", lines: lms });
+        if (through) {
+            var dl = [d.on ? C.dspOn : C.dspOff];
+            if (d.on) {
+                dl.push(C.rg + ": " + (d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
+                if (d.preamp) {
+                    dl.push("Preamp " + fmtGain(d.preamp));
+                }
+                if (d.fir) {
+                    dl.push((d.roomeq ? "Room EQ" : "FIR " + d.fir) + (100 != d.fir_strength ? " " + d.fir_strength + "%" : ""));
+                }
+                if (d.peq) {
+                    dl.push("PEQ " + d.peq + " " + C.bands);
+                }
+                dl.push("Loudness " + (d.loudness ? C.on + (d.loudness_level ? " (" + d.loudness_level + ")" : "") : C.off));
+                if (d.balance) {
+                    dl.push(C.balance + " " + d.balance);
+                }
+                if (d.width) {
+                    dl.push(C.width + " " + d.width);
+                }
+                if (d.crossfeed) {
+                    dl.push("Crossfeed " + d.crossfeed);
+                }
+                if (d.delay) {
+                    dl.push(C.delay + " " + fmtNum(d.delay, 1) + " ms");
+                }
+            }
+            blocks.push({ key: "dsp", title: "SqueezeDSP", lines: dl });
+        }
+        if (s.format) {
+            var route = through ? "SqueezeDSP" : "native" == c.route ? C.native : c.route && "unknown" != c.route ? c.route : null;
+            var st = { format: s.format, rate: s.rate, bits: s.bits_dsp || s.bits };
+            var kb = fmtKbps(s.bitrate_measured || s.bitrate);
+            blocks.push({ key: "stream", title: b ? C.blocks.toBridge : C.blocks.stream, lines: [fmtTech(st) + (s.bits_dsp && s.bits_dsp != s.bits ? " (" + C.dspBits + ")" : ""),
+                kb ? kb + (s.bitrate_measured ? " (" + C.measured + ")" : s.bitrate_guess ? " (" + C.guess + ")" : "") : null, s.transcoded ? C.transcoded : C.unchanged, route] });
+        }
+        if (!b) {
+            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null] });
+        }
+        if (b) {
+            var bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null];
+            if ("airplay" == b.type) {
+                bl.push("16 bit / 44,1 kHz".replace(",", T.comma ? "," : "."), "1" == b.alac_encode ? "ALAC" : "PCM",
+                    C.volumeModes[b.volume_mode] || null);
+            } else {
+                bl.push(fmtMode(b.mode),
+                    /\bflow\b/.test(b.mode || "") ? C.gaplessFlow : "0" == b.accept_nexturi ? C.gaplessOff : C.gaplessNext,
+                    "-1" == b.volume_on_play ? C.volIgnored : C.volDevice);
+            }
+            blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, lines: bl });
+            if (!a) {    // the device the bridge sends to (with a receiver set, its step says it)
+                blocks.push({ key: "device", title: C.blocks.device, lines: [b.friendly_name || b.name, "airplay" == b.type ? C.airplayDevice : C.upnpDevice] });
+            }
+        }
+        if (a) {
+            var al = b ? [(b.friendly_name || b.name) + " (" + ("airplay" == b.type ? C.airplayDevice : C.upnpDevice) + ")"] : [];
+            if (a.pending) {
+                al.push(C.asking);
+            } else if (a.error) {
+                al.push(C.unreachable);
+            } else if ("STANDBY" == a.power) {
+                al.push(C.standby);
+            } else {
+                al.push(C.input + " " + (a.input || "?"));
+                al.push(C.volume + " " + (undefined != a.volume_db && null !== a.volume_db ? fmtGain(a.volume_db) : "min") + (a.mute ? " (" + C.muted + ")" : ""));
+                al.push(a.mode || "?");
+                if (!/^(PURE DIRECT|DIRECT)$/.test(a.mode || "")) {
+                    al.push("MultEQ " + (a.multeq || "?"), "Dyn. EQ " + (a.dyneq || "?"), "Dyn. Vol " + (a.dynvol || "?"));
+                }
+            }
+            blocks.push({ key: "amp", title: a.name || C.blocks.amp, lines: al });
+        }
+        var level = {};
+        var blockOf = function (w) { return b && "player" == w.block ? "bridge" : w.block; };
+        (c.warnings || []).filter(function (w) { return !w.ignored; }).forEach(function (w) {
+            var rank = { error: 3, warn: 2, info: 1 }, cur = level[blockOf(w)];
+            if (!cur || rank[w.level] > rank[cur]) {
+                level[blockOf(w)] = w.level;
+            }
+        });
+        blocks.forEach(function (bk) {
+            bk.level = level[bk.key] || "ok";
+            bk.warnings = (c.warnings || []).filter(function (w) { return blockOf(w) == bk.key; });
+            bk.icon = "bridge" == bk.key ? ICONS[b && "airplay" == b.type ? "airplay" : "upnp"] : "device" == bk.key ? ICONS.player : ICONS[bk.key];
+        });
+        return blocks;
+    }
+
+    function renderChain() {
+        if (!chainEl) {
+            return;
+        }
+        var content = chainEl.querySelector(".v-dialog__content");
+        while (content.firstChild) {
+            content.removeChild(content.firstChild);
+        }
+        var c = chainData, C = T.chain;
+        var dlg = node("div", "v-dialog v-dialog--active v-dialog--scrollable wf-chain-dialog");
+        dlg.style.width = "640px";
+        var card = node("div", "v-card v-sheet " + chainTheme);
+        var text = node("div", "v-card__text");
+        var button = function (label, onClick, title) {
+            var b = node("button", "v-btn v-btn--flat " + chainTheme);
+            b.type = "button";
+            if (title) {
+                b.title = title;
+            }
+            b.appendChild(node("div", "v-btn__content", label));
+            b.addEventListener("click", function (e) {
+                e.stopPropagation();
+                onClick();
+            });
+            return b;
+        };
+        // the player and the status, as the first item
+        var head = node("div", "item-info-header wf-chain-head", C.title);
+        text.appendChild(head);
+        var lv = c ? chainLevel() : "ok";
+        var n = c ? activeWarnings().filter(function (w) { return "info" != w.level; }).length : 0;
+        var first = node("p", "item-info-text wf-chain-first");
+        first.appendChild(node("span", "", c && c.player ? c.player.name : ""));
+        var chip = node("span", "wf-chain-chip wf-st-" + (c ? lv : "info"));
+        chip.appendChild(node("span", "mfi wf-chip-icon", ICONS[c ? lv : "info"]));
+        chip.appendChild(node("span", "wf-chip-long", !c ? C.asking : n ? n + " " + (1 == n ? C.warning : C.warnings) : C.ok));
+        chip.appendChild(node("span", "wf-chip-short", !c ? "\u2026" : n ? "" + n : "\u2713"));
+        first.appendChild(chip);
+        text.appendChild(first);
+        text.appendChild(node("hr", "v-divider " + chainTheme + " wf-chain-divider"));
+        // the steps: a header in the theme's color and the details, as "Bron" and "Getranscodeerd" in Material's box
+        if (c) {
+            chainBlocks(c).forEach(function (bk) {
+                var step = node("div", "wf-step wf-st-" + bk.level);
+                step.appendChild(node("div", "wf-step-icon mfi", bk.icon));
+                var main = node("div", "wf-step-main");
+                var h = node("div", "item-info-header wf-step-head", bk.title);
+                if ("ok" != bk.level) {
+                    h.appendChild(node("span", "mfi wf-step-status", ICONS[bk.level]));
+                }
+                main.appendChild(h);
+                var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
+                main.appendChild(node("p", "item-info-text", lines.join(" \u00b7 ")));
+                step.appendChild(main);
+                text.appendChild(step);
+                var where = main;
+                bk.warnings.forEach(function (w) {
+                    var t = warnText(w), al = node("div", "wf-alert wf-st-" + w.level + (w.ignored ? " wf-alert-ignored" : ""));
+                    al.appendChild(node("span", "mfi wf-alert-icon", ICONS[w.level]));
+                    var tx = node("div", "wf-alert-text");
+                    var line = node("div", "", t.text);
+                    if (w.ignored) {
+                        line.appendChild(node("span", "wf-alert-tag", C.ignored));
+                    }
+                    tx.appendChild(line);
+                    if (t.fix) {
+                        tx.appendChild(node("div", "wf-alert-fix", t.fix));
+                    }
+                    al.appendChild(tx);
+                    al.appendChild(button(w.ignored ? C.unignore : C.ignore, function () { ignoreWarning(w.code, !w.ignored); }, w.ignored ? null : C.ignoreTip));
+                    where.appendChild(al);
+                });
+            });
+        }
+        card.appendChild(text);
+        var actions = node("div", "v-card__actions");
+        actions.appendChild(node("div", "spacer"));
+        actions.appendChild(button(C.close, closeChain));
+        card.appendChild(actions);
+        dlg.appendChild(card);
+        content.appendChild(dlg);
+    }
+
+    // the level in dB under the mouse or finger (also over Material's own bar)
+    function hideTip() {
+        if (tipEl) {
+            tipEl.style.display = "none";
+        }
+        if (document.body.classList.contains("wf-tip-on")) {
+            document.body.classList.toggle("wf-tip-on", false);
+        }
+    }
+
+    // as Material shows it (its formatSeconds), else m:ss / h:mm:ss
+    function fmtTime(secs) {
+        if ("function" == globalType("formatSeconds")) {
+            return "" + formatSeconds(secs);
+        }
+        var h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
+        return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s;
+    }
+
+    function showTip(bar, clientX) {
+        var w = curWave;
+        if (!opts.hoverdb || !w || "ok" != w.state) {
+            hideTip();
+            return;
+        }
+        var r = bar.getBoundingClientRect();
+        var f = r.width ? (clientX - r.left) / r.width : -1;
+        if (f < 0 || f > 1) {
+            hideTip();
+            return;
+        }
+        var i = Math.min(w.rms.length - 1, Math.floor(f * w.rms.length));
+        if (!tipEl) {
+            tipEl = document.createElement("div");
+            tipEl.className = "wf-tip";
+            document.body.appendChild(tipEl);
+        }
+        var dur = curDuration > 1 ? fmtTime(Math.floor(curDuration * f)) + " · " : "";
+        var m = marks(w, curDuration), mark = "";
+        if (opts.loudest && m.loudest >= 0 && Math.abs(i - m.loudest) <= m.half) {
+            mark = " \u00b7 " + T.loudest;
+        } else if (opts.silence && m.silence.some(function (r) { return i >= r[0] && i <= r[1]; })) {
+            mark = " \u00b7 " + T.silence;
+        }
+        var cr = (w.crest || crestSeries(w))[i], dyn = "";
+        if (null != cr) {
+            dyn = " \u00b7 " + T.dyn + " " + fmtDbNum(cr, 1).replace(/^\u2212/, "").replace(" dBFS", " dB");
+        }
+        var levels = fmtDb(w.rms[i], 1) + " " + T.avg + " \u00b7 " + fmtDb(w.peak[i], 1) + " " + T.peak;
+        if (w.stereo && "stereo" == shape()) {
+            var num = function (v) { return fmtDb(v, 1).replace(" dB", ""); };
+            var c = (w.corr[i] - 500) / 500;
+            levels = "L " + num(w.rmsL[i]) + " R " + num(w.rmsR[i]) + " dB " + T.avg + " \u00b7 L " + num(w.peakL[i]) + " R " + num(w.peakR[i]) + " dB " + T.peak
+                + " \u00b7 " + T.corr + " " + (c < 0 ? "\u2212" : "") + (T.comma ? Math.abs(c).toFixed(2).replace(".", ",") : Math.abs(c).toFixed(2));
+        }
+        tipEl.textContent = dur + levels + dyn + mark;
+        tipEl.style.left = Math.max(120, Math.min(window.innerWidth - 120, clientX)) + "px";
+        tipEl.style.top = Math.max(0, r.top - 30) + "px";
+        tipEl.style.display = "block";
+        if (!document.body.classList.contains("wf-tip-on")) {
+            document.body.classList.toggle("wf-tip-on", true);
+        }
+    }
+
+    function pointer(ev) {
+        var p = ev.touches && ev.touches.length ? ev.touches[0] : ev;
+        var el = ev.target && ev.target.closest ? ev.target.closest(".pbar") : null;
+        clearTimeout(tipTimer);
+        if (el && !el.closest(".np-bar")) {
+            showTip(el, p.clientX);
+        } else {
+            hideTip();
+        }
+    }
+
     // room between the track details (last line: rating stars or album) and the format line, portrait only
     var lift = 20;
     function setLift() {
-        var l = 20;
+        var l = compact() ? 0 : 20;
         var tech = document.querySelector(".np-controls .np-tech");
         var info = document.querySelector(".np-portrait-track-info");
         var last = info && info.querySelector("#np-track-info") && info.querySelector("#np-track-info").lastElementChild;
-        if (tech && last && info.getBoundingClientRect().height > 0) {    // (offsetParent is null in a fixed container)
+        if (l && tech && last && info.getBoundingClientRect().height > 0) {    // (offsetParent is null in a fixed container)
             var bottom = Math.min(last.getBoundingClientRect().bottom, info.getBoundingClientRect().bottom);
-            var room = tech.getBoundingClientRect().top + lift - bottom - 4;
+            var room = tech.getBoundingClientRect().top + lift - bottom - 4;    // (the GAP_PX shift of tech and wave cancels out)
             l = Math.max(0, Math.min(20, Math.floor(room)));
         }
         if (l != lift) {
@@ -247,12 +1768,17 @@
             if (!np || np._isDestroyed) {
                 np = findNp(app);
             }
+            askPref();
+            setLanguage();
             var ps = np && np.playerStatus;
             var cur = ps && ps.current;
             var url = cur && cur.url;
             // local files, and streams whose waveform the VU meter service recorded (anything else: "none")
             var w = url ? load(url) : null;
-            var on = !!(w && "ok" == w.state);
+            curWave = w && "ok" == w.state ? w : null;
+            curDuration = cur ? +cur.duration || 0 : 0;
+            var on = !!curWave && "bar" != shape();
+            var pct = cur ? +cur.pospc || 0 : 0;
             var bars = document.querySelectorAll(".pbar");
             var any = false;
             for (var i = 0; i < bars.length; ++i) {
@@ -263,10 +1789,18 @@
                     bar.classList.toggle("wf-on", here);
                 }
                 if (here) {
-                    draw(bar, w, +cur.pospc || 0, !!ps.isplaying);
+                    draw(bar, w, pct, !!ps.isplaying);
                 }
             }
             showDr(w);
+            showLevel(curWave, pct);
+            askChain(cur);
+            showChainDot();
+            arrange();
+            showDrBadges();
+            if (!curWave) {
+                hideTip();
+            }
             if (document.body.classList.contains("wf-np") != any) {
                 document.body.classList.toggle("wf-np", any);
             }
@@ -284,6 +1818,23 @@
         }
         window.waveformMaterialInstalled = true;
         addStyle();
+        document.addEventListener("click", function (e) {
+            if (menuEl && !(e.target && e.target.closest && e.target.closest(".wf-menu"))) {
+                closeMenu();
+            }
+        });
+        document.addEventListener("keydown", function (e) {
+            if ("Escape" == e.key && chainEl) {
+                closeChain();
+            }
+        });
+        document.addEventListener("mousemove", pointer, { passive: true });
+        document.addEventListener("touchstart", pointer, { passive: true });
+        document.addEventListener("touchmove", pointer, { passive: true });
+        document.addEventListener("touchend", function () {
+            clearTimeout(tipTimer);
+            tipTimer = setTimeout(hideTip, 1500);
+        }, { passive: true });
         setInterval(tick, TICK_MS);
         tick();
     }

@@ -1,0 +1,74 @@
+use strict;
+use warnings;
+use Test::More;
+
+use_ok('Plugins::Waveform::Chain');
+my $C = 'Plugins::Waveform::Chain';
+my $codes = sub { join ' ', map { "$_->{level}:$_->{code}" } @{ $C->can('assess')->($_[0]) } };
+
+# SqueezeDSP's settings file (the original's defaults, then a player with the Room EQ correction)
+my $d = $C->can('dsp')->('{"Client":{"Bypass":1,"Preamp":0,"Balance":0,"Width":0,"Delay":{"delay":0},"Loudness":{"enabled":0,"listening_level":85},'
+	. '"Filters":[],"FIRWavFile":"-","FIRStrength":100,"Crossfeed":"off","ReplayGain":{"enabled":0,"mode":3,"fixed_gain":-6.0,"spotify_gain":-4.0}},"ClientName":"","Revision":0}');
+is $d->{on}, 0, 'dsp: Bypass 1 = off';
+is $d->{fir}, undef, 'dsp: FIR "-" = none';
+$d = $C->can('dsp')->('{"Client":{"Bypass":"0","Preamp":-2,"Balance":3,"FIRWavFile":"/p/SqueezeDSP/Impulses/RoomEQ_aa_aa_cd_24_65_26_1797973767.wav",'
+	. '"FIRStrength":100,"Filters":[{"FilterType":"peak","Frequency":100,"Gain":-3,"Slope":1.41,"SlopeType":"Q"},{"FilterType":"peak","Frequency":1000,"Gain":0}],'
+	. '"Loudness":{"enabled":1},"Crossfeed":"light","ReplayGain":{"enabled":"1","mode":"2"}}}');
+is_deeply [ @$d{qw(on preamp balance fir roomeq peq loudness crossfeed rg rg_mode)} ],
+	[ 1, -2, 3, 'RoomEQ_aa_aa_cd_24_65_26_1797973767.wav', 1, 1, 1, 'light', 1, 2 ], 'dsp: Bypass "0" = on, Room EQ, one PEQ band that does something';
+is $C->can('dsp')->('not json'), undef, 'dsp: a broken file';
+
+# the bridges: the device by its MAC, over the <common> values; no secrets
+my $xml = '<squeeze2raop><common><sample_rate>96000</sample_rate><volume_mode>2</volume_mode><alac_encode>0</alac_encode></common>'
+	. '<device><udn>x</udn><name>Keuken</name><mac>aa:aa:00:00:00:01</mac></device>'
+	. '<device><udn>y</udn><name>DENON-AVR-3312</name><friendly_name>Denon AVR-3312</friendly_name><mac>AA:AA:CD:24:65:26</mac>'
+	. '<alac_encode>1</alac_encode><credentials>secret</credentials></device></squeeze2raop>';
+my $b = $C->can('bridge')->($xml, 'aa:aa:cd:24:65:26');
+is_deeply [ @$b{qw(name friendly_name sample_rate volume_mode alac_encode)} ], [ 'DENON-AVR-3312', 'Denon AVR-3312', 96000, 2, 1 ],
+	'bridge: the device (MAC in any case) over common';
+ok !exists $b->{credentials}, 'bridge: credentials left out';
+is $C->can('bridge')->($xml, 'bb:bb:00:00:00:09'), undef, 'bridge: another MAC';
+is $C->can('bridge')->('<squeeze2upnp><device><name>A &amp; B</name><mac>bb:bb:1</mac></device></squeeze2upnp>', 'bb:bb:1')->{name}, 'A & B', 'bridge: entities';
+
+# the warnings
+my %flac = (format => 'flc', rate => 44100, bits => 16);
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, route => 'native' }), '', 'native, LMS ReplayGain: nothing';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 0 }, route => 'native' }), 'info:rg_off', 'no ReplayGain at all: a note';
+is $codes->({ file => {%flac}, stream => { %flac, bits => 24 }, lms => { rg_mode => 3 }, route => 'squeezedsp', dsp => { on => 1, rg => 1 } }),
+	'error:rg_double', 'ReplayGain in LMS and SqueezeDSP: twice';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 0 }, route => 'squeezedsp', dsp => { on => 1, rg => 1, balance => -2 } }),
+	'warn:balance', 'SqueezeDSP ReplayGain only (fine), a balance';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, route => 'squeezedsp', dsp => { on => 0 } }),
+	'warn:dsp_bypass', 'through SqueezeDSP with the DSP off';
+is $codes->({ file => { format => 'flc', rate => 96000, bits => 24 }, stream => { format => 'mp3', rate => 48000, bits => 16 }, lms => { rg_mode => 1 } }),
+	'error:lossy warn:rate_down warn:bits_down', 'lossless to mp3, lower rate and bits';
+is $codes->({ file => { format => 'flc', rate => 96000, bits => 24 }, stream => { format => 'flc', rate => 48000, bits => 24 }, lms => { rg_mode => 1 },
+	player => { max_rate => 48000 } }), 'warn:rate_down info:max_rate', 'a player that can do 48 kHz';
+is $codes->({ file => {%flac}, stream => { %flac, bits => 24 }, lms => { rg_mode => 1 }, bridge => { type => 'airplay' } }),
+	'warn:airplay', 'AirPlay: 24 bit goes to 16';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, bridge => { type => 'airplay' } }), '', 'AirPlay with 16/44.1: nothing';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, bridge => { type => 'upnp', mode => 'thru' } }),
+	'warn:upnp_thru_rg', 'UPnP thru: the bridge does not apply ReplayGain (gapless by the next track: fine)';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, bridge => { type => 'upnp', mode => 'flc:0,flow' } }), '', 'UPnP flac with flow: nothing';
+
+# the amplifier: in Pure Direct nothing of its processing counts
+my %dsp = (route => 'squeezedsp', dsp => { on => 1, rg => 1, fir => 'RoomEQ_x.wav', loudness => 1 });
+is $codes->({ file => {%flac}, stream => {%flac}, lms => {}, %dsp, amp => { ok => 1, power => 'ON', mode => 'PURE DIRECT', multeq => 'AUDYSSEY', dyneq => 'ON', dynvol => 'NGT' } }),
+	'', 'Pure Direct: Audyssey, Dynamic EQ and Volume do not count';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => {}, %dsp, amp => { ok => 1, power => 'ON', mode => 'STEREO', multeq => 'AUDYSSEY', dyneq => 'ON', dynvol => 'NGT' } }),
+	'error:amp_double_eq warn:amp_mode warn:amp_dynvol warn:amp_double_loudness', 'Stereo with Audyssey on top of Room EQ, Dynamic Volume, two loudness';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, amp => { error => 'no connection' } }), 'info:amp_unreachable', 'the receiver does not answer';
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, amp => { ok => 1, power => 'STANDBY' } }), 'info:amp_standby', 'the receiver is in standby';
+
+# ignored kinds of warnings: marked and put last
+my $m = $C->can('mark_ignored')->([ { level => 'error', code => 'rg_double' }, { level => 'warn', code => 'balance' }, { level => 'warn', code => 'airplay' } ], ['rg_double']);
+is join(' ', map { $_->{code} . ($_->{ignored} ? '(ignored)' : '') } @$m), 'balance airplay rg_double(ignored)', 'ignored: marked and last';
+is join(' ', map { $_->{ignored} } @{ $C->can('mark_ignored')->([ { code => 'x' } ], undef) }), '0', 'nothing ignored';
+
+is $codes->({ file => {%flac}, stream => {%flac}, lms => { rg_mode => 1 }, bridge => { type => 'upnp', mode => 'auto', accept_nexturi => '0' } }),
+	'warn:upnp_gapped', 'UPnP with gapless off: a pause between tracks';
+# SqueezeDSP's real output: 24 bit (Lyrion says 16), so AirPlay truncates it
+is $codes->({ file => {%flac}, stream => { %flac, bits_dsp => 24 }, lms => { rg_mode => 0 }, route => 'squeezedsp', dsp => { on => 1, rg => 1 },
+	bridge => { type => 'airplay' } }), 'warn:airplay', 'AirPlay with SqueezeDSP 24 bit (bits from its rule)';
+
+done_testing;

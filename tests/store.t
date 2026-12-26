@@ -57,6 +57,26 @@ ok $s->fresh($d1, 1, 2), 'a waveform with DR is fresh';
 is_deeply $s->drs($d1, $u, 'file:///none'), { $d1 => 11.46 }, 'drs: only the measured ones';
 is Plugins::Waveform::Store::album_dr(11.46, 12.5, 9.4), 11, 'album: average of the rounded values (11 + 13 + 9) / 3';
 is Plugins::Waveform::Store::album_dr(), undef, 'album without tracks';
+
+my $L = \&Plugins::Waveform::Store::loudness;
+is sprintf('%.2f', $L->([ 1000, 1000 ])), '0.00', 'loudness: full scale is 0 dBFS';
+is sprintf('%.2f', $L->([ 100, 100, 100 ])), '-20.00', 'loudness: a tenth is -20 dBFS';
+is sprintf('%.2f', $L->([ 1000, 0 ])), '-3.01', 'loudness: power average (half the time silent: -3 dB)';
+is $L->([ 0, 0 ]), undef, 'loudness: silence';
+is $L->([]), undef, 'loudness: no points';
+my $A = \&Plugins::Waveform::Store::album_loudness;
+is sprintf('%.2f', $A->([ -10, 100 ], [ -10, 300 ])), '-10.00', 'album loudness: the same level';
+is sprintf('%.2f', $A->([ 0, 100 ], [ -100, 100 ])), '-3.01', 'album loudness: weighted by power';
+is sprintf('%.2f', $A->([ 0, 300 ], [ -100, 100 ])), '-1.25', 'album loudness: weighted by length';
+is $A->([ undef, 100 ]), undef, 'album loudness: nothing measured';
+
+my @c = Plugins::Waveform::Store::crest([ 1000, 500, 10, 100 ], [ 100, 500, 2, 1000 ]);
+is scalar @c, 3, 'crest: silence (RMS 3 or less) left out';
+is sprintf('%.1f', $c[0]), '20.0', 'crest: peak ten times the RMS is 20 dB';
+is sprintf('%.1f', $c[1]), '0.0', 'crest: peak = RMS is 0 dB';
+is sprintf('%.1f', $c[2]), '0.0', 'crest: a peak below the RMS counts as the RMS';
+is_deeply Plugins::Waveform::Store::crest_range(1 .. 10), [ 2, 10 ], 'crest range: the 10% and the 90%';
+is Plugins::Waveform::Store::crest_range(), undef, 'crest range: no values';
 is_deeply $s->counts, { ok => 2, failed => 1, dr => 1, drv => 2 }, 'counts with DR';
 $s->put('qobuz://2.flac', 0, 0, { peak => [1], rms => [1] }, undef, drv => 0);
 is $s->counts->{ok}, 2, 'a stream waveform is not counted (only local files)';

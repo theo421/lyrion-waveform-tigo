@@ -15,6 +15,188 @@
 		<span>[% "PLUGIN_WAVEFORM_CORES" | string %]: [% waveStatus.cores %]</span>
 	[% END %]
 
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_DISPLAY" desc="PLUGIN_WAVEFORM_DISPLAY_DESC" %]
+		<select name="pref_display" id="pref_display">
+			<option value="wave" [% IF prefs.pref_display != 'bottom' && prefs.pref_display != 'contour' && prefs.pref_display != 'stereo' && prefs.pref_display != 'strip' && prefs.pref_display != 'bar' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_WAVE" | string %]</option>
+			<option value="bottom" [% IF prefs.pref_display == 'bottom' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_BOTTOM" | string %]</option>
+			<option value="contour" [% IF prefs.pref_display == 'contour' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_CONTOUR" | string %]</option>
+			<option value="stereo" [% IF prefs.pref_display == 'stereo' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_STEREO" | string %]</option>
+			<option value="strip" [% IF prefs.pref_display == 'strip' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_STRIP" | string %]</option>
+			<option value="bar" [% IF prefs.pref_display == 'bar' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DISPLAY_BAR" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_COLOR" desc="PLUGIN_WAVEFORM_COLOR_DESC" %]
+		<select name="pref_color" id="pref_color">
+			<option value="theme" [% IF prefs.pref_color != 'loudness' && prefs.pref_color != 'heat' && prefs.pref_color != 'dynamics' %]selected[% END %]>[% "PLUGIN_WAVEFORM_COLOR_THEME" | string %]</option>
+			<option value="loudness" [% IF prefs.pref_color == 'loudness' %]selected[% END %]>[% "PLUGIN_WAVEFORM_COLOR_LOUDNESS" | string %]</option>
+			<option value="heat" [% IF prefs.pref_color == 'heat' %]selected[% END %]>[% "PLUGIN_WAVEFORM_COLOR_HEAT" | string %]</option>
+			<option value="dynamics" [% IF prefs.pref_color == 'dynamics' %]selected[% END %]>[% "PLUGIN_WAVEFORM_COLOR_DYNAMICS" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_BARHEIGHT" desc="PLUGIN_WAVEFORM_BARHEIGHT_DESC" %]
+		<select name="pref_barheight" id="pref_barheight">
+			<option value="level" [% IF prefs.pref_barheight != 'crest' %]selected[% END %]>[% "PLUGIN_WAVEFORM_BARHEIGHT_LEVEL" | string %]</option>
+			<option value="crest" [% IF prefs.pref_barheight == 'crest' %]selected[% END %]>[% "PLUGIN_WAVEFORM_BARHEIGHT_CREST" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_DYNSCALE" desc="PLUGIN_WAVEFORM_DYNSCALE_DESC" %]
+		<select name="pref_dynscale" id="pref_dynscale">
+			<option value="fixed" [% IF prefs.pref_dynscale != 'track' && prefs.pref_dynscale != 'album' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSCALE_FIXED" | string %]</option>
+			<option value="track" [% IF prefs.pref_dynscale == 'track' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSCALE_TRACK" | string %]</option>
+			<option value="album" [% IF prefs.pref_dynscale == 'album' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSCALE_ALBUM" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_DYNLIMITS" desc="PLUGIN_WAVEFORM_DYNLIMITS_DESC" %]
+		<label for="pref_dynlow">[% "PLUGIN_WAVEFORM_DYNLIMITS_RED" | string %]</label>
+		<input type="number" name="pref_dynlow" id="pref_dynlow" min="0" max="30" step="1" style="width: 4em;" value="[% prefs.pref_dynlow %]"> dB &nbsp;
+		<label for="pref_dynhigh">[% "PLUGIN_WAVEFORM_DYNLIMITS_GREEN" | string %]</label>
+		<input type="number" name="pref_dynhigh" id="pref_dynhigh" min="0" max="30" step="1" style="width: 4em;" value="[% prefs.pref_dynhigh %]"> dB
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_DYNSMOOTH" desc="PLUGIN_WAVEFORM_DYNSMOOTH_DESC" %]
+		<select name="pref_dynsmooth" id="pref_dynsmooth">
+			<option value="0" [% IF prefs.pref_dynsmooth == '0' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSMOOTH_S0" | string %]</option>
+			<option value="1" [% IF prefs.pref_dynsmooth == '1' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSMOOTH_S1" | string %]</option>
+			<option value="3" [% IF prefs.pref_dynsmooth != '0' && prefs.pref_dynsmooth != '1' && prefs.pref_dynsmooth != '6' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSMOOTH_S3" | string %]</option>
+			<option value="6" [% IF prefs.pref_dynsmooth == '6' %]selected[% END %]>[% "PLUGIN_WAVEFORM_DYNSMOOTH_S6" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_LAYERS" desc="PLUGIN_WAVEFORM_LAYERS_DESC" %]
+		<select name="pref_layers" id="pref_layers">
+			<option value="rms" [% IF prefs.pref_layers != 'peakrms' %]selected[% END %]>[% "PLUGIN_WAVEFORM_LAYERS_RMS" | string %]</option>
+			<option value="peakrms" [% IF prefs.pref_layers == 'peakrms' %]selected[% END %]>[% "PLUGIN_WAVEFORM_LAYERS_PEAKRMS" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_SCALE" desc="PLUGIN_WAVEFORM_SCALE_DESC" %]
+		<select name="pref_scale" id="pref_scale">
+			<option value="lin" [% IF prefs.pref_scale != 'db' %]selected[% END %]>[% "PLUGIN_WAVEFORM_SCALE_LIN" | string %]</option>
+			<option value="db" [% IF prefs.pref_scale == 'db' %]selected[% END %]>[% "PLUGIN_WAVEFORM_SCALE_DB" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_HEIGHT" desc="PLUGIN_WAVEFORM_HEIGHT_DESC" %]
+		<select name="pref_height" id="pref_height">
+			<option value="normal" [% IF prefs.pref_height != 'compact' %]selected[% END %]>[% "PLUGIN_WAVEFORM_HEIGHT_NORMAL" | string %]</option>
+			<option value="compact" [% IF prefs.pref_height == 'compact' %]selected[% END %]>[% "PLUGIN_WAVEFORM_HEIGHT_COMPACT" | string %]</option>
+		</select>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_HOVERDB" desc="PLUGIN_WAVEFORM_HOVERDB_DESC" %]
+		<input type="checkbox" name="pref_hoverdb" id="pref_hoverdb" value="1" [% IF prefs.pref_hoverdb %]checked[% END %]>
+		<label for="pref_hoverdb">[% "PLUGIN_WAVEFORM_HOVERDB_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_LIVEDB" desc="PLUGIN_WAVEFORM_LIVEDB_DESC" %]
+		<input type="checkbox" name="pref_livedb" id="pref_livedb" value="1" [% IF prefs.pref_livedb %]checked[% END %]>
+		<label for="pref_livedb">[% "PLUGIN_WAVEFORM_LIVEDB_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_SILENCE" desc="PLUGIN_WAVEFORM_SILENCE_DESC" %]
+		<input type="checkbox" name="pref_silence" id="pref_silence" value="1" [% IF prefs.pref_silence %]checked[% END %]>
+		<label for="pref_silence">[% "PLUGIN_WAVEFORM_SILENCE_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_LOUDEST" desc="PLUGIN_WAVEFORM_LOUDEST_DESC" %]
+		<input type="checkbox" name="pref_loudest" id="pref_loudest" value="1" [% IF prefs.pref_loudest %]checked[% END %]>
+		<label for="pref_loudest">[% "PLUGIN_WAVEFORM_LOUDEST_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_QUEUEDR" desc="PLUGIN_WAVEFORM_QUEUEDR_DESC" %]
+		<input type="checkbox" name="pref_queuedr" id="pref_queuedr" value="1" [% IF prefs.pref_queuedr %]checked[% END %]>
+		<label for="pref_queuedr">[% "PLUGIN_WAVEFORM_QUEUEDR_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_LRLABELS" desc="PLUGIN_WAVEFORM_LRLABELS_DESC" %]
+		<input type="checkbox" name="pref_lrlabels" id="pref_lrlabels" value="1" [% IF prefs.pref_lrlabels %]checked[% END %]>
+		<label for="pref_lrlabels">[% "PLUGIN_WAVEFORM_LRLABELS_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_BROWSEDR" desc="PLUGIN_WAVEFORM_BROWSEDR_DESC" %]
+		<input type="checkbox" name="pref_browsedr" id="pref_browsedr" value="1" [% IF prefs.pref_browsedr %]checked[% END %]>
+		<label for="pref_browsedr">[% "PLUGIN_WAVEFORM_BROWSEDR_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_USESTEREO" desc="PLUGIN_WAVEFORM_USESTEREO_DESC" %]
+		<input type="checkbox" name="pref_usestereo" id="pref_usestereo" value="1" [% IF prefs.pref_usestereo %]checked[% END %]>
+		<label for="pref_usestereo">[% "PLUGIN_WAVEFORM_USESTEREO_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_CHAIN" desc="PLUGIN_WAVEFORM_CHAIN_DESC" %]
+		<input type="checkbox" name="pref_chain" id="pref_chain" value="1" [% IF prefs.pref_chain %]checked[% END %]>
+		<label for="pref_chain">[% "PLUGIN_WAVEFORM_CHAIN_ON" | string %]</label>
+	[% END %]
+
+	[% WRAPPER setting title="PLUGIN_WAVEFORM_AMP" desc="PLUGIN_WAVEFORM_AMP_DESC" %]
+		<div style="margin: 2px 0;">
+		<span style="display: inline-block; min-width: 1.5em; opacity: .7;">1</span>
+		<label for="pref_amp_ip_1">[% "PLUGIN_WAVEFORM_AMP_IP" | string %]</label>
+		<input type="text" name="pref_amp_ip_1" id="pref_amp_ip_1" value="[% prefs.pref_amp_ip_1 | html %]" size="18" placeholder="192.168.1.20"> &nbsp;
+		<label for="pref_amp_player_1">[% "PLUGIN_WAVEFORM_AMP_PLAYER" | string %]</label>
+		<select name="pref_amp_player_1" id="pref_amp_player_1">
+			<option value="" [% IF !prefs.pref_amp_player_1 %]selected[% END %]>[% "PLUGIN_WAVEFORM_AMP_NONE" | string %]</option>
+			[% FOREACH pl = ampPlayers %]
+			<option value="[% pl.id | html %]" [% IF prefs.pref_amp_player_1 == pl.id %]selected[% END %]>[% pl.name | html %]</option>
+			[% END %]
+		</select>
+		</div>
+		<div style="margin: 2px 0;">
+		<span style="display: inline-block; min-width: 1.5em; opacity: .7;">2</span>
+		<label for="pref_amp_ip_2">[% "PLUGIN_WAVEFORM_AMP_IP" | string %]</label>
+		<input type="text" name="pref_amp_ip_2" id="pref_amp_ip_2" value="[% prefs.pref_amp_ip_2 | html %]" size="18" placeholder="192.168.1.20"> &nbsp;
+		<label for="pref_amp_player_2">[% "PLUGIN_WAVEFORM_AMP_PLAYER" | string %]</label>
+		<select name="pref_amp_player_2" id="pref_amp_player_2">
+			<option value="" [% IF !prefs.pref_amp_player_2 %]selected[% END %]>[% "PLUGIN_WAVEFORM_AMP_NONE" | string %]</option>
+			[% FOREACH pl = ampPlayers %]
+			<option value="[% pl.id | html %]" [% IF prefs.pref_amp_player_2 == pl.id %]selected[% END %]>[% pl.name | html %]</option>
+			[% END %]
+		</select>
+		</div>
+		<div style="margin: 2px 0;">
+		<span style="display: inline-block; min-width: 1.5em; opacity: .7;">3</span>
+		<label for="pref_amp_ip_3">[% "PLUGIN_WAVEFORM_AMP_IP" | string %]</label>
+		<input type="text" name="pref_amp_ip_3" id="pref_amp_ip_3" value="[% prefs.pref_amp_ip_3 | html %]" size="18" placeholder="192.168.1.20"> &nbsp;
+		<label for="pref_amp_player_3">[% "PLUGIN_WAVEFORM_AMP_PLAYER" | string %]</label>
+		<select name="pref_amp_player_3" id="pref_amp_player_3">
+			<option value="" [% IF !prefs.pref_amp_player_3 %]selected[% END %]>[% "PLUGIN_WAVEFORM_AMP_NONE" | string %]</option>
+			[% FOREACH pl = ampPlayers %]
+			<option value="[% pl.id | html %]" [% IF prefs.pref_amp_player_3 == pl.id %]selected[% END %]>[% pl.name | html %]</option>
+			[% END %]
+		</select>
+		</div>
+		<div style="margin: 2px 0;">
+		<span style="display: inline-block; min-width: 1.5em; opacity: .7;">4</span>
+		<label for="pref_amp_ip_4">[% "PLUGIN_WAVEFORM_AMP_IP" | string %]</label>
+		<input type="text" name="pref_amp_ip_4" id="pref_amp_ip_4" value="[% prefs.pref_amp_ip_4 | html %]" size="18" placeholder="192.168.1.20"> &nbsp;
+		<label for="pref_amp_player_4">[% "PLUGIN_WAVEFORM_AMP_PLAYER" | string %]</label>
+		<select name="pref_amp_player_4" id="pref_amp_player_4">
+			<option value="" [% IF !prefs.pref_amp_player_4 %]selected[% END %]>[% "PLUGIN_WAVEFORM_AMP_NONE" | string %]</option>
+			[% FOREACH pl = ampPlayers %]
+			<option value="[% pl.id | html %]" [% IF prefs.pref_amp_player_4 == pl.id %]selected[% END %]>[% pl.name | html %]</option>
+			[% END %]
+		</select>
+		</div>
+		<div style="margin: 2px 0;">
+		<span style="display: inline-block; min-width: 1.5em; opacity: .7;">5</span>
+		<label for="pref_amp_ip_5">[% "PLUGIN_WAVEFORM_AMP_IP" | string %]</label>
+		<input type="text" name="pref_amp_ip_5" id="pref_amp_ip_5" value="[% prefs.pref_amp_ip_5 | html %]" size="18" placeholder="192.168.1.20"> &nbsp;
+		<label for="pref_amp_player_5">[% "PLUGIN_WAVEFORM_AMP_PLAYER" | string %]</label>
+		<select name="pref_amp_player_5" id="pref_amp_player_5">
+			<option value="" [% IF !prefs.pref_amp_player_5 %]selected[% END %]>[% "PLUGIN_WAVEFORM_AMP_NONE" | string %]</option>
+			[% FOREACH pl = ampPlayers %]
+			<option value="[% pl.id | html %]" [% IF prefs.pref_amp_player_5 == pl.id %]selected[% END %]>[% pl.name | html %]</option>
+			[% END %]
+		</select>
+		</div>
+	[% END %]
+		</select>
+	[% END %]
+
 	[% WRAPPER setting title="PLUGIN_WAVEFORM_STATUS" desc="PLUGIN_WAVEFORM_STATUS_DESC" %]
 		[% IF waveStatus.windows %]
 		<div>[% "PLUGIN_WAVEFORM_WINDOWS" | string %]</div>

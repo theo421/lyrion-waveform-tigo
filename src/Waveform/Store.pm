@@ -13,6 +13,8 @@ package Plugins::Waveform::Store;
 use strict;
 use warnings;
 
+use List::Util ();
+
 use DBI ();
 
 use constant RETRY_FAILED => 7 * 86400;
@@ -81,6 +83,48 @@ sub album_dr {
 	my $sum = 0;
 	$sum += int($_ + 0.5) for @v;
 	return int($sum / @v + 0.5);
+}
+
+# loudness(\@rms) -> the average level of a waveform in dBFS (power average of the points, 0..1000 of full
+# scale), or undef when it is silent
+sub loudness {
+	my ($rms) = @_;
+	my @v = @{ $rms || [] } or return undef;
+	my $p = 0;
+	$p += ($_ / 1000) ** 2 for @v;
+	return undef unless $p > 0;
+	return 10 * log($p / @v) / log(10);
+}
+
+# crest(\@peak, \@rms) -> the dynamics (peak to RMS in dB) of every point that is not silent (RMS above 3 of 1000)
+sub crest {
+	my ($peak, $rms) = @_;
+	my @c;
+	for my $i (0 .. $#{ $rms || [] }) {
+		my $r = $rms->[$i];
+		next unless $r > 3;
+		my $p = $peak->[$i] // 0;
+		push @c, 20 * log(($p > $r ? $p : $r) / $r) / log(10);
+	}
+	return @c;
+}
+
+# crest_range(@values) -> [the quiet 10%, the 90%] of the values, or undef without values
+sub crest_range {
+	my @v = sort { $a <=> $b } @_ or return undef;
+	my $at = sub { $v[ List::Util::min($#v, int(@v * $_[0])) ] };
+	return [ $at->(0.1), $at->(0.9) ];
+}
+
+# album_loudness([$loudness_dbfs, $seconds], ...) -> the average of the tracks weighted by their length, or undef
+sub album_loudness {
+	my @t = grep { defined $_->[0] && ($_->[1] // 0) > 0 } @_ or return undef;
+	my ($p, $secs) = (0, 0);
+	for (@t) {
+		$p += $_->[1] * 10 ** ($_->[0] / 10);
+		$secs += $_->[1];
+	}
+	return 10 * log($p / $secs) / log(10);
 }
 
 # fresh($url, $mtime, $size) -> 1 if the track is already done for this file (waveform, or a recent failure)

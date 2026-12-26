@@ -8,10 +8,17 @@ package Plugins::Waveform::Plugin;
 # How many tracks are computed at the same time is chosen in the settings (one per core).
 #
 # CLI (JSON-RPC):
-#   waveform get url:<url> | track_id:<id>  -> points, peak[], rms[] (0..1000)[, dr, dr_peak (dBFS),
+#   waveform get url:<url> | track_id:<id>  -> points, peak[], rms[] (0..1000), loud (average dBFS)[, album_loud,
+#                                              album_crest [10%, 90%] (when every track of the album has a waveform)][, dr, dr_peak (dBFS),
 #                                              album_dr (when every track of the album is measured)],
 #                                              or error:not_ready
 #   waveform status                         -> done, failed, total, dr, scan, running, jobs, halted
+#   waveform display                        -> display, color, layers, scale, height, hoverdb, livedb, silence, loudest,
+#                                              queuedr (for the Material script)
+#   waveform drs [track_ids:<1,2,..>] [album_ids:<1,2,..>]
+#                                           -> drs: { track id => DR } for the tracks whose DR is measured, album_drs:
+#                                              { album id => album DR } for the albums whose tracks are all measured
+#                                              (Material: queue, browse pages)
 #                                              (halted: background scan paused after many failures, see Worker)
 #   waveform put url:<url> peak:<a,b,..> rms:<a,b,..>
 #                                           stores the waveform of a track that is not a local file (stream:
@@ -23,6 +30,23 @@ package Plugins::Waveform::Plugin;
 #
 # prefs plugin.waveform: scan  1 = scan the library in the background
 #                        jobs  0 = automatic (half the cores), otherwise the number of jobs at the same time
+#                        display  wave | bottom | contour | strip | bar: what Material shows in place of the progress bar
+#                                 (the default for every browser; each browser can choose its own by clicking the DR value)
+#                        color    theme | loudness | heat | dynamics    layers  rms | peakrms    scale  lin | db    height  normal | compact
+#                        hoverdb  1 = the level in dB under the mouse    livedb  1 = the level at the play position
+#                        silence, loudest, queuedr  1 = marks of silence and the loudest moment, the DR value in the queue
+#                        barheight level | crest    dynscale  fixed | track | album    dynlow, dynhigh  dB (fixed scale)
+#                        dynsmooth  0 | 1 | 3 | 6 seconds
+#                        usestereo  1 = Material takes the waveform from WaveformStereo when it has measured the track
+#                        browsedr   1 = DR values of albums and tracks on the browse pages
+#                        lrlabels   1 = "L" and "R" on the stereo form
+#                        chain      1 = the signal chain in Material (waveform chain)
+#                        amp_ip_1..5, amp_player_1..5  up to AMPS Denon receivers (their address) and the player connected to
+#                                 each (amp_ip / amp_player of 0.6.10.17-23 become the first)
+#   waveform chain                          (a player) -> chain: the signal chain of the player (Chain.pm): file, lms,
+#                                              route, dsp, stream, player, bridge, amp, warnings (ignored ones marked)
+#   waveform chainignore code:<code> on:<1|0> (a player) ignores a kind of warning for this player, or no longer
+#                                              (prefs chain_ignore: { player id => [ codes ] })
 
 use strict;
 use warnings;
@@ -34,6 +58,7 @@ use feature 'state';
 use File::Path ();
 use List::Util ();
 use File::Spec ();
+use JSON::PP ();
 use Scalar::Util ();
 use Time::HiRes ();
 
@@ -43,6 +68,7 @@ use Slim::Utils::Misc;
 use Slim::Utils::Prefs;
 use Slim::Utils::Timers;
 
+use Plugins::Waveform::Chain;
 use Plugins::Waveform::Command;
 use Plugins::Waveform::MaterialBridge;
 use Plugins::Waveform::Runner;
@@ -64,14 +90,41 @@ my $PLUGIN_ROOT = do {
 	$f;
 };
 
-my ($STORE, $WORKER, $SOX, $TMP, $PYTHON, %DEC);
+my ($STORE, $WORKER, $SOX, $TMP, $PYTHON, $PERL, %DEC);
+my %AMP;    # per receiver address: its last status (data, time, busy; Denon.pm in a helper process)
+use constant AMPS => 5;
+# the real bitrate of the stream to the player: the bytes it reports received (Slimproto), over time
+my %RATE;    # player id -> { url, s => [ [time, bytes] ], bps, secs }
+use constant RATE_SKIP => 20;     # seconds into a track before measuring (the player's and bridge's buffers fill first)
+use constant RATE_MIN  => 15;     # at least this many seconds between the first and the last sample
+use constant RATE_KEEP => 120;    # samples are kept this long
+use constant AMP_SECS => 8;    # its status is asked again after this many seconds, while the overview is open
 my %TIMERS;
 
 sub initPlugin {
 	my $class = shift;
 	$class->SUPER::initPlugin(@_);
 
-	$prefs->init({ scan => 1, jobs => 0 });
+	$prefs->init({ scan => 1, jobs => 0, display => 'wave', color => 'theme', layers => 'rms', scale => 'lin', height => 'normal', hoverdb => 1, livedb => 0,
+		silence => 1, loudest => 1, queuedr => 1, barheight => 'level', dynscale => 'fixed', dynlow => 6, dynhigh => 18,
+		dynsmooth => 3, usestereo => 1, browsedr => 1, lrlabels => 1, chain => 0, amp_ip_1 => '', amp_player_1 => '', amp_ip_2 => '', amp_player_2 => '', amp_ip_3 => '', amp_player_3 => '', amp_ip_4 => '', amp_player_4 => '', amp_ip_5 => '', amp_player_5 => '', chain_ignore => {} });
+	# 0.6.10.17-23 had one receiver: it becomes the first
+	if (length($prefs->get('amp_ip') // '') && !length($prefs->get('amp_ip_1') // '')) {
+		$prefs->set(amp_ip_1 => $prefs->get('amp_ip'));
+		$prefs->set(amp_player_1 => $prefs->get('amp_player') // '');
+	}
+	$prefs->remove('amp_ip', 'amp_player') if $prefs->can('remove');
+	# displays of 0.6.10.1 - 0.6.10.3: "compact" is now the height, the loudness and dynamics strips are the
+	# flat strip with that color
+	my $old = $prefs->get('display') // '';
+	if ($old eq 'compact') {
+		$prefs->set(display => 'wave');
+		$prefs->set(height => 'compact');
+	}
+	elsif ($old eq 'loudness' || $old eq 'dynamics') {
+		$prefs->set(display => 'strip');
+		$prefs->set(color => $old);
+	}
 
 	if (main::WEBUI) {
 		require Plugins::Waveform::Settings;
@@ -103,6 +156,7 @@ sub initPlugin {
 	my @nice = ('nice', '-n', '15');
 	push @nice, 'ionice', '-c3' if Slim::Utils::Misc::findbin('ionice') || -x '/usr/bin/ionice';
 	my $perl = defined $^X && -x $^X ? $^X : '/usr/bin/perl';
+	$PERL = $perl;
 
 	# Windows: fork there is a thread inside the server process, and there is no /bin/sh, so nothing is computed
 	if (_windows()) {
@@ -150,6 +204,10 @@ sub initPlugin {
 
 	Slim::Control::Request::addDispatch([ 'waveform', 'get' ],    [ 0, 1, 1, \&_cli_get ]);
 	Slim::Control::Request::addDispatch([ 'waveform', 'status' ], [ 0, 1, 0, \&_cli_status ]);
+	Slim::Control::Request::addDispatch([ 'waveform', 'display' ], [ 0, 1, 0, \&_cli_display ]);
+	Slim::Control::Request::addDispatch([ 'waveform', 'drs' ],     [ 0, 1, 1, \&_cli_drs ]);
+	Slim::Control::Request::addDispatch([ 'waveform', 'chain' ],   [ 1, 1, 0, \&_cli_chain ]);
+	Slim::Control::Request::addDispatch([ 'waveform', 'chainignore' ], [ 1, 0, 1, \&_cli_chain_ignore ]);
 	Slim::Control::Request::addDispatch([ 'waveform', 'put' ],    [ 0, 0, 1, \&_cli_put ]);
 	Slim::Control::Request::addDispatch([ 'waveform', 'ready', '_url' ], [ 0, 0, 0, undef ]);
 
@@ -323,6 +381,24 @@ sub _album_dr {
 	return Plugins::Waveform::Store::album_dr(values %$dr);
 }
 
+# album_levels($url) -> (the average level of the album, weighted by the length of the tracks, [the 10% and 90% of
+# the dynamics of all its points]); only when every track of the album has a waveform
+sub _album_levels {
+	my ($url) = @_;
+	my $rows = eval {
+		Slim::Schema->dbh->selectall_arrayref('SELECT url, secs FROM tracks WHERE audio = 1 AND remote = 0 AND album = '
+			. '(SELECT album FROM tracks WHERE url = ?)', undef, $url);
+	};
+	return unless $rows && @$rows;
+	my (@t, @crest);
+	for my $r (@$rows) {
+		my $w = $STORE->get($r->[0]) or return;
+		push @t, [ Plugins::Waveform::Store::loudness($w->{rms}), $r->[1] ];
+		push @crest, Plugins::Waveform::Store::crest($w->{peak}, $w->{rms});
+	}
+	return (Plugins::Waveform::Store::album_loudness(@t), Plugins::Waveform::Store::crest_range(@crest));
+}
+
 sub _track_url {
 	my ($request) = @_;
 	my $url = $request->getParam('url');
@@ -346,6 +422,13 @@ sub _cli_get {
 		$request->addResult(points => $w->{points});
 		$request->addResult(peak => $w->{peak});
 		$request->addResult(rms => $w->{rms});
+		my $loud = Plugins::Waveform::Store::loudness($w->{rms});
+		if (defined $loud) {
+			$request->addResult(loud => sprintf('%.1f', $loud) + 0);
+			my ($a, $c) = _album_levels($url);
+			$request->addResult(album_loud => sprintf('%.1f', $a) + 0) if defined $a;
+			$request->addResult(album_crest => [ map { sprintf('%.1f', $_) + 0 } @$c ]) if $c;
+		}
 		if (defined $w->{dr}) {
 			$request->addResult(dr => $w->{dr});
 			$request->addResult(dr_peak => $w->{dr_peak}) if defined $w->{dr_peak};
@@ -373,6 +456,178 @@ sub _cli_put {
 	$request->addResult(ok => 1);
 	$request->setStatusDone;
 	_ready($url);
+}
+
+# the DR values of a list of tracks and of a list of albums (at most 500 of each)
+sub _cli_drs {
+	my ($request) = @_;
+	my $ids = sub {
+		my @i = grep { /^\d+\z/ } split /,/, $request->getParam($_[0]) // '';
+		splice @i, 500 if @i > 500;
+		return @i;
+	};
+	my @tracks = $ids->('track_ids');
+	my @albums = $ids->('album_ids');
+	my (%drs, %album_drs);
+	if ($STORE && @tracks) {
+		my $rows = eval {
+			Slim::Schema->dbh->selectall_arrayref('SELECT id, url FROM tracks WHERE id IN (' . join(',', ('?') x @tracks) . ')', undef, @tracks);
+		} || [];
+		my %url = map { $_->[1] => $_->[0] } @$rows;
+		my $dr = $STORE->drs(keys %url);
+		$drs{ $url{$_} } = $dr->{$_} for keys %$dr;
+	}
+	if ($STORE && @albums) {
+		# the album DR as in the DR tooltip: only when every local track of the album is measured
+		my $rows = eval {
+			Slim::Schema->dbh->selectall_arrayref('SELECT album, url FROM tracks WHERE audio = 1 AND remote = 0 AND album IN ('
+				. join(',', ('?') x @albums) . ')', undef, @albums);
+		} || [];
+		my %urls;
+		push @{ $urls{ $_->[0] } }, $_->[1] for @$rows;
+		for my $album (keys %urls) {
+			my $dr = $STORE->drs(@{ $urls{$album} });
+			next unless keys %$dr == @{ $urls{$album} };
+			$album_drs{$album} = Plugins::Waveform::Store::album_dr(values %$dr);
+		}
+	}
+	$request->addResult(drs => \%drs);
+	$request->addResult(album_drs => \%album_drs) if @albums;
+	$request->setStatusDone;
+}
+
+# the signal chain of the player (Chain.pm); the receiver's status when it is connected to this player
+sub _cli_chain {
+	my ($request) = @_;
+	my $client = $request->client;
+	if (!$client) {
+		$request->setStatusBadDispatch;
+		return;
+	}
+	my $amp;
+	# the first receiver set for this player
+	for my $n (1 .. AMPS) {
+		my $ip = $prefs->get("amp_ip_$n") // '';
+		next unless length $ip && lc($prefs->get("amp_player_$n") // '') eq lc $client->id;
+		$amp = _amp($ip, $n);
+		last;
+	}
+	my $song = $client->playingSong;
+	my $url = $song && $song->currentTrack ? $song->currentTrack->url : undef;
+	my $dr = $STORE && defined $url ? $STORE->drs($url)->{$url} : undef;
+	my $measured = eval { _measure_rate($client) };
+	my $ign = $prefs->get('chain_ignore');
+	my $chain = eval { Plugins::Waveform::Chain::gather($client, amp => $amp, dr => $dr, measured => $measured,
+		ignore => ref $ign eq 'HASH' ? $ign->{ lc $client->id } : undef) };
+	$log->error("signal chain: $@") unless $chain;
+	$request->addResult(chain => $chain || { error => 'failed' });
+	$request->setStatusDone;
+}
+
+# the measured bitrate of the stream of the playing track ({ bps, secs }), or undef while there is none yet. Only while
+# the track that plays is the one being sent (at the end of a track the next one is sent ahead), from RATE_SKIP
+# seconds on; when the counter stands still (the whole track is sent, or pause) the last measurement stays.
+sub _measure_rate {
+	my ($client) = @_;
+	my $song = $client->playingSong or return undef;
+	return undef unless $song->currentTrack;
+	my $url = $song->currentTrack->url;
+	my $id = lc $client->id;
+	my $r = $RATE{$id};
+	my $kept = sub { $r && $r->{url} eq $url && $r->{bps} ? { bps => $r->{bps}, secs => $r->{secs} } : undef };
+	# the next track is being sent ahead: the playing one keeps its measurement
+	my $streaming = $client->can('streamingSong') ? $client->streamingSong : undef;
+	return $kept->() unless $streaming && $streaming == $song && $client->can('bytesReceived');
+	my $bytes = $client->bytesReceived;
+	return $kept->() unless defined $bytes && $bytes =~ /^\d+\z/;
+	$r = $RATE{$id} = { url => $url, s => [] } if !$r || $r->{url} ne $url || (@{ $r->{s} } && $bytes < $r->{s}[-1][1]);
+	return $kept->() if $r->{done};
+	my $elapsed = eval { $client->songElapsedSeconds } // 0;
+	my $now = Time::HiRes::time();
+	return $kept->() if $elapsed < RATE_SKIP || (@{ $r->{s} } && $bytes == $r->{s}[-1][1]);    # buffers filling, or pause
+	if (@{ $r->{s} } && $r->{bps}) {
+		my $prev = $r->{s}[-1];
+		# far slower than before: the whole track has been sent within this interval, the measurement stays
+		if ($now > $prev->[0] && ($bytes - $prev->[1]) * 8 / ($now - $prev->[0]) < $r->{bps} / 2) {
+			$r->{done} = 1;
+			return $kept->();
+		}
+	}
+	push @{ $r->{s} }, [ $now, $bytes ];
+	shift @{ $r->{s} } while @{ $r->{s} } > 2 && $now - $r->{s}[0][0] > RATE_KEEP;
+	my ($first, $last) = @{ $r->{s} }[ 0, -1 ];
+	if ($last->[0] - $first->[0] >= RATE_MIN) {
+		$r->{bps} = int(($last->[1] - $first->[1]) * 8 / ($last->[0] - $first->[0]));
+		$r->{secs} = int($last->[0] - $first->[0] + 0.5);
+	}
+	return $kept->();
+}
+
+# a kind of warning ignored for a player (on:1), or no longer (on:0); kept in the prefs, so every browser sees it
+sub _cli_chain_ignore {
+	my ($request) = @_;
+	my $client = $request->client;
+	my $code = $request->getParam('code') // '';
+	if (!$client || $code !~ /\A\w{1,40}\z/) {
+		$request->setStatusBadParams;
+		return;
+	}
+	my $all = $prefs->get('chain_ignore');
+	$all = {} unless ref $all eq 'HASH';
+	my $id = lc $client->id;
+	my %set = map { $_ => 1 } @{ ref $all->{$id} eq 'ARRAY' ? $all->{$id} : [] };
+	if ($request->getParam('on')) { $set{$code} = 1 } else { delete $set{$code} }
+	my %new = %$all;
+	if (%set) { $new{$id} = [ sort keys %set ] } else { delete $new{$id} }
+	$prefs->set(chain_ignore => \%new);
+	$request->addResult(ignored => [ sort keys %set ]);
+	$request->setStatusDone;
+}
+
+# a receiver's status: the last one (with its age), and a new query in a helper process when it is old. A
+# receiver's port takes one client at a time: it is only asked while someone looks at the overview.
+sub _amp {
+	my ($ip, $n) = @_;
+	my $a = $AMP{$ip} ||= {};
+	my $age = $a->{time} ? time - $a->{time} : undef;
+	if (!$a->{busy} && (!defined $age || $age >= AMP_SECS) && !_windows() && $TMP) {
+		(my $tag = $ip) =~ s/[^A-Za-z0-9.\-]/_/g;
+		my $out = File::Spec->catfile($TMP, "amp-$tag.json");
+		unlink $out;
+		my $cmd = join ' ', map { Plugins::Waveform::Command::shell_quote($_) }
+			$PERL, '-I', $PLUGIN_ROOT, '-MPlugins::Waveform::Denon', '-e', 'Plugins::Waveform::Denon::main()', '--', $ip, $out;
+		$a->{busy} = 1;
+		my $ok = eval {
+			Plugins::Waveform::Runner->spawn(cmd => $cmd, timer => \&_timer, errfile => "$out.err", on_exit => sub {
+				my $r;
+				if (open my $fh, '<:raw', $out) {
+					local $/;
+					$r = eval { JSON::PP->new->decode(<$fh> // '') };
+					close $fh;
+				}
+				unlink $out, "$out.err";
+				$a->{data} = ref $r eq 'HASH' ? $r : { error => 'no answer' };
+				$a->{time} = time;
+				$a->{busy} = 0;
+			});
+			1;
+		};
+		if (!$ok) {
+			$a->{busy} = 0;
+			$a->{data} = { error => "$@" };
+			$a->{time} = time;
+		}
+	}
+	my %id = (name => 'Denon', ip => $ip, number => $n);
+	return $a->{data} ? { %{ $a->{data} }, age => $age // 0, %id } : { pending => 1, %id };
+}
+
+sub _cli_display {
+	my ($request) = @_;
+	$request->addResult($_ => $prefs->get($_)) for qw(display color layers scale height barheight dynscale);
+	$request->addResult($_ => $prefs->get($_) + 0) for qw(dynlow dynhigh dynsmooth);
+	$request->addResult($_ => $prefs->get($_) ? 1 : 0) for qw(hoverdb livedb silence loudest queuedr usestereo browsedr lrlabels chain);
+	$request->setStatusDone;
 }
 
 sub _cli_status {

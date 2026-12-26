@@ -1,123 +1,431 @@
 PLUGIN_WAVEFORM
 	EN	Waveform
-	SR	Talasni oblik
+	NL	Waveform
 
 PLUGIN_WAVEFORM_DESC
 	EN	Computes the waveform and the dynamic range (DR) of every track in the local library in the background (like Roon), so players and screens can show them as soon as a track starts.
-	SR	U pozadini računa talasni oblik i dinamički opseg (DR) svake pesme iz lokalne biblioteke (kao Roon), da bi plejeri i ekrani mogli da ih prikažu čim pesma krene.
+	NL	Berekent op de achtergrond de golfvorm en het dynamisch bereik (DR) van elk nummer in de lokale bibliotheek (zoals Roon), zodat spelers en schermen ze tonen zodra een nummer begint.
 
 PLUGIN_WAVEFORM_SCAN
 	EN	Library scan
-	SR	Skeniranje biblioteke
+	NL	Bibliotheek scannen
 
 PLUGIN_WAVEFORM_SCAN_DESC
 	EN	Goes through the whole library at low priority, PCM files first and DSD last. The first pass over a large library can take days; after that only new and changed tracks are done, after each library scan of the server. A track that starts playing, and the next one in the playlist, always go first, even with the scan off.
-	SR	Prolazi kroz celu biblioteku niskim prioritetom, prvo PCM fajlove pa DSD. Prvi prolaz kroz veliku biblioteku može da traje danima; posle toga se, posle svakog skeniranja biblioteke na serveru, rade samo nove i promenjene pesme. Pesma koja krene da svira, i sledeća u plejlisti, uvek idu prve, i kad je skeniranje isključeno.
+	NL	Loopt met lage prioriteit de hele bibliotheek door, eerst de PCM-bestanden en als laatste DSD. De eerste ronde door een grote bibliotheek kan dagen duren; daarna worden alleen nieuwe en gewijzigde nummers gedaan, na elke bibliotheekscan van de server. Een nummer dat begint te spelen en het volgende in de playlist gaan altijd voor, ook als het scannen uit staat.
 
 PLUGIN_WAVEFORM_SCAN_ON
 	EN	Scan the library in the background
-	SR	Skeniraj biblioteku u pozadini
+	NL	De bibliotheek op de achtergrond scannen
 
 PLUGIN_WAVEFORM_JOBS
 	EN	Tracks at the same time
-	SR	Pesama istovremeno
+	NL	Nummers tegelijk
 
 PLUGIN_WAVEFORM_JOBS_DESC
 	EN	How many tracks are computed at the same time, one per processor core. More is faster, as long as the disk keeps up; everything still runs at the lowest priority, so playback is not disturbed. Automatic uses half of the cores.
-	SR	Koliko pesama se računa istovremeno, po jedna na jezgro procesora. Više je brže, dok disk stiže; sve i dalje radi najnižim prioritetom, pa reprodukcija ne trpi. Automatski koristi pola jezgara.
+	NL	Hoeveel nummers tegelijk worden berekend, één per processorkern. Meer is sneller, zolang de schijf het bijhoudt; alles draait nog steeds met de laagste prioriteit, dus het afspelen wordt niet gestoord. Automatisch gebruikt de helft van de kernen.
 
 PLUGIN_WAVEFORM_JOBS_AUTO
 	EN	Automatic
-	SR	Automatski
+	NL	Automatisch
 
 PLUGIN_WAVEFORM_CORES
 	EN	Processor cores
-	SR	Jezgara procesora
+	NL	Processorkernen
+
+PLUGIN_WAVEFORM_DISPLAY
+	EN	Display in Material
+	NL	Weergave in Material
+
+PLUGIN_WAVEFORM_DISPLAY_DESC
+	EN	What the Now Playing page shows in place of the progress bar. The DR value stays at the end of the format line in every choice. This is the default for every browser and app; each one can choose its own form by clicking the DR value. The flat strip is as high as the space of the bar and shows the level or the dynamics only as a color; the bars and the contour show it as a height as well (relief).
+	NL	Wat de Now Playing-pagina laat zien in plaats van de voortgangsbalk. De DR-waarde blijft bij elke keuze aan het eind van de formaatregel staan. Dit is de standaard voor elke browser en app; elk kan een eigen vorm kiezen door op de DR-waarde te klikken. De vlakke strook is zo hoog als de ruimte van de balk en toont het niveau of de dynamiek alleen als kleur; de staafjes en de contour tonen het ook als hoogte (relief).
+
+PLUGIN_WAVEFORM_DISPLAY_WAVE
+	EN	Waveform
+	NL	Golfvorm
+
+PLUGIN_WAVEFORM_DISPLAY_BOTTOM
+	EN	Skyline
+	NL	Skyline
+
+PLUGIN_WAVEFORM_DISPLAY_CONTOUR
+	EN	Filled contour
+	NL	Gevulde contour
+
+PLUGIN_WAVEFORM_DISPLAY_STRIP
+	EN	Flat strip
+	NL	Vlakke strook
+
+PLUGIN_WAVEFORM_COLOR
+	EN	Color
+	NL	Kleur
+
+PLUGIN_WAVEFORM_COLOR_DESC
+	EN	Theme color: the color of Material. Loudness: the color gets stronger as the level rises. Heat: the level from blue (quiet) through yellow to red (loud). Loudness and heat are spread over the range of the track itself, so the differences within a track show. Dynamics: the difference between peak and average as a color, from green (much dynamics) to red (compressed). On the flat strip the theme color also shows the loudness.
+	NL	Themakleur: de kleur van Material. Volume: de kleur wordt sterker naarmate het niveau stijgt. Warmte: het niveau van blauw (zacht) via geel naar rood (hard). Volume en warmte worden verdeeld over het bereik van het nummer zelf, zodat de verschillen binnen een nummer zichtbaar worden. Dynamiek: het verschil tussen piek en gemiddelde als kleur, van groen (veel dynamiek) tot rood (dichtgeperst). Op de vlakke strook toont ook de themakleur het volume.
+
+PLUGIN_WAVEFORM_COLOR_THEME
+	EN	Theme color
+	NL	Themakleur
+
+PLUGIN_WAVEFORM_COLOR_LOUDNESS
+	EN	Loudness
+	NL	Volume
+
+PLUGIN_WAVEFORM_COLOR_HEAT
+	EN	Heat
+	NL	Warmte
+
+PLUGIN_WAVEFORM_COLOR_DYNAMICS
+	EN	Dynamics
+	NL	Dynamiek
+
+PLUGIN_WAVEFORM_DISPLAY_BAR
+	EN	Progress bar of Material (only the DR value is added)
+	NL	Voortgangsbalk van Material (alleen de DR-waarde komt erbij)
+
+PLUGIN_WAVEFORM_BARHEIGHT
+	EN	Height of the bars
+	NL	Hoogte van de staafjes
+
+PLUGIN_WAVEFORM_BARHEIGHT_DESC
+	EN	For the waveform, the skyline and the contour: the height shows the volume, or the dynamics (the difference between peak and average, 0 to 24 dB). With dynamics as the height you see at a glance where a track is compressed (low) and where it breathes (high). This is the default for every browser; each one can choose its own in the menu of the DR value.
+	NL	Voor de golfvorm, de skyline en de contour: de hoogte toont het volume, of de dynamiek (het verschil tussen piek en gemiddelde, 0 tot 24 dB). Met dynamiek als hoogte zie je in één oogopslag waar een nummer is dichtgedrukt (laag) en waar het ademt (hoog). Dit is de standaard voor elke browser; elk kan een eigen keuze maken in het menu van de DR-waarde.
+
+PLUGIN_WAVEFORM_BARHEIGHT_LEVEL
+	EN	Volume
+	NL	Volume
+
+PLUGIN_WAVEFORM_BARHEIGHT_CREST
+	EN	Dynamics
+	NL	Dynamiek
+
+PLUGIN_WAVEFORM_DYNSCALE
+	EN	Color scale of dynamics
+	NL	Kleurschaal dynamiek
+
+PLUGIN_WAVEFORM_DYNSCALE_DESC
+	EN	Fixed: red and green at the limits below, the same for every track, so tracks and albums can be compared. Per track or per album: the scale follows the dynamics of the track or the album itself (from its quiet 10% to its 90%), so the differences within it show. Per album uses the track until every track of the album is measured.
+	NL	Vast: rood en groen bij de grenzen hieronder, voor elk nummer gelijk, zodat je nummers en albums kunt vergelijken. Per nummer of per album: de schaal volgt de dynamiek van het nummer of het album zelf (van zijn laagste 10% tot zijn 90%), zodat de verschillen daarbinnen zichtbaar worden. Per album gebruikt het nummer zolang niet elk nummer van het album gemeten is.
+
+PLUGIN_WAVEFORM_DYNSCALE_FIXED
+	EN	Fixed limits
+	NL	Vaste grenzen
+
+PLUGIN_WAVEFORM_DYNSCALE_TRACK
+	EN	Per track
+	NL	Per nummer
+
+PLUGIN_WAVEFORM_DYNSCALE_ALBUM
+	EN	Per album
+	NL	Per album
+
+PLUGIN_WAVEFORM_DYNLIMITS
+	EN	Fixed limits of dynamics
+	NL	Vaste grenzen dynamiek
+
+PLUGIN_WAVEFORM_DYNLIMITS_DESC
+	EN	The difference between peak and average (in dB) that is red, and the one that is green, for the fixed color scale. Whole dB from 0 to 30; red must be below green.
+	NL	Het verschil tussen piek en gemiddelde (in dB) dat rood is, en het verschil dat groen is, voor de vaste kleurschaal. Hele dB van 0 tot 30; rood moet lager zijn dan groen.
+
+PLUGIN_WAVEFORM_DYNLIMITS_RED
+	EN	red at
+	NL	rood bij
+
+PLUGIN_WAVEFORM_DYNLIMITS_GREEN
+	EN	green at
+	NL	groen bij
+
+PLUGIN_WAVEFORM_DYNSMOOTH
+	EN	Smoothing of dynamics
+	NL	Dynamiek middelen
+
+PLUGIN_WAVEFORM_DYNSMOOTH_DESC
+	EN	Averages the dynamics over a few seconds, so the colors and heights show the compression per passage instead of per drum beat.
+	NL	Middelt de dynamiek over een paar seconden, zodat de kleuren en hoogtes de compressie per passage tonen in plaats van per drumslag.
+
+PLUGIN_WAVEFORM_DYNSMOOTH_S0
+	EN	None
+	NL	Geen
+
+PLUGIN_WAVEFORM_DYNSMOOTH_S1
+	EN	1 second
+	NL	1 seconde
+
+PLUGIN_WAVEFORM_DYNSMOOTH_S3
+	EN	3 seconds
+	NL	3 seconden
+
+PLUGIN_WAVEFORM_DYNSMOOTH_S6
+	EN	6 seconds
+	NL	6 seconden
+
+PLUGIN_WAVEFORM_LAYERS
+	EN	Layers
+	NL	Lagen
+
+PLUGIN_WAVEFORM_LAYERS_DESC
+	EN	For the bars and the contour: only the average level (RMS), or the peaks as well, lighter behind it. The space between the two shows how much a track is compressed.
+	NL	Voor de staafjes en de contour: alleen het gemiddelde niveau (RMS), of ook de pieken, lichter erachter. De ruimte tussen de twee laat zien hoe sterk een nummer is gecomprimeerd.
+
+PLUGIN_WAVEFORM_LAYERS_RMS
+	EN	Average (RMS)
+	NL	Gemiddelde (RMS)
+
+PLUGIN_WAVEFORM_LAYERS_PEAKRMS
+	EN	Peak and average
+	NL	Piek en gemiddelde
+
+PLUGIN_WAVEFORM_SCALE
+	EN	Scale
+	NL	Schaal
+
+PLUGIN_WAVEFORM_SCALE_DESC
+	EN	Linear: the loudest moment of the track fills the height. dB: 0 dBFS at the top and -60 dB at the bottom, the same for every track, so quiet passages stay visible.
+	NL	Lineair: het hardste moment van het nummer vult de hoogte. dB: 0 dBFS bovenaan en −60 dB onderaan, voor elk nummer gelijk, zodat zachte passages zichtbaar blijven.
+
+PLUGIN_WAVEFORM_SCALE_LIN
+	EN	Linear
+	NL	Lineair
+
+PLUGIN_WAVEFORM_SCALE_DB
+	EN	dB
+	NL	dB
+
+PLUGIN_WAVEFORM_HEIGHT
+	EN	Height
+	NL	Hoogte
+
+PLUGIN_WAVEFORM_HEIGHT_DESC
+	EN	Normal: the waveform grows upwards and the format line goes up with it (lower on a short phone screen). Compact: as high as the space of the bar, nothing moves.
+	NL	Normaal: de golfvorm groeit omhoog en de formaatregel schuift mee (lager op een kort telefoonscherm). Compact: zo hoog als de ruimte van de balk, er schuift niets.
+
+PLUGIN_WAVEFORM_HEIGHT_NORMAL
+	EN	Normal
+	NL	Normaal
+
+PLUGIN_WAVEFORM_HEIGHT_COMPACT
+	EN	Compact
+	NL	Compact
+
+PLUGIN_WAVEFORM_HOVERDB
+	EN	dB at cursor position
+	NL	dB op cursorpositie
+
+PLUGIN_WAVEFORM_HOVERDB_DESC
+	EN	Shows the average and peak level in dBFS at the cursor position (or under the finger), also over the progress bar of Material. These are the levels as they are in the file: without the volume control of the player and without ReplayGain.
+	NL	Toont het gemiddelde en het piekniveau in dBFS op de cursorpositie (of onder de vinger), ook boven de voortgangsbalk van Material. Het zijn de niveaus zoals ze in het bestand staan: zonder de volumeregeling van de speler en zonder ReplayGain.
+
+PLUGIN_WAVEFORM_HOVERDB_ON
+	EN	Show the level at cursor position
+	NL	Toon het niveau op cursorpositie
+
+PLUGIN_WAVEFORM_LIVEDB
+	EN	Level while playing
+	NL	Niveau tijdens het spelen
+
+PLUGIN_WAVEFORM_LIVEDB_DESC
+	EN	Adds the average level at the play position to the end of the format line ("• -14 dB"), updated as the track plays. As in the file: without the volume control of the player and without ReplayGain.
+	NL	Zet het gemiddelde niveau op de afspeelpositie aan het eind van de formaatregel („• −14 dB”), bijgewerkt terwijl het nummer speelt. Zoals in het bestand: zonder de volumeregeling van de speler en zonder ReplayGain.
+
+PLUGIN_WAVEFORM_LIVEDB_ON
+	EN	Show the level at the current play position in the format line
+	NL	Toon in de formaatregel het niveau van de huidige afspeelpositie
+
+PLUGIN_WAVEFORM_SILENCE
+	EN	Silence
+	NL	Stilte
+
+PLUGIN_WAVEFORM_SILENCE_DESC
+	EN	Shows stretches of silence of 2 seconds and longer (below about -50 dBFS), such as a long ending or the silence before a hidden track, as a fine dotted line instead of bars.
+	NL	Toont stiltes van 2 seconden en langer (onder ongeveer −50 dBFS), zoals een lange uitloop of de stilte vóór een verborgen nummer, als een fijne stippellijn in plaats van staafjes.
+
+PLUGIN_WAVEFORM_SILENCE_ON
+	EN	Mark silence
+	NL	Stiltes markeren
+
+PLUGIN_WAVEFORM_LOUDEST
+	EN	Loudest moment
+	NL	Luidste moment
+
+PLUGIN_WAVEFORM_LOUDEST_DESC
+	EN	A small mark above the loudest 3 seconds of the track (tracks of 20 seconds and longer). Clicking the mark goes there.
+	NL	Een klein driehoekje boven de luidste 3 seconden van het nummer (nummers van 20 seconden en langer). Klik op het driehoekje om erheen te gaan.
+
+PLUGIN_WAVEFORM_LOUDEST_ON
+	EN	Mark the loudest moment
+	NL	Luidste moment markeren
+
+PLUGIN_WAVEFORM_QUEUEDR
+	EN	DR in the queue
+	NL	DR in de wachtrij
+
+PLUGIN_WAVEFORM_QUEUEDR_DESC
+	EN	Shows the DR value of every local track in the queue before its length, from red (DR5 and lower) to green (DR14 and higher).
+	NL	Toont de DR-waarde van elk lokaal nummer in de wachtrij vóór de lengte, van rood (DR5 en lager) tot groen (DR14 en hoger).
+
+PLUGIN_WAVEFORM_QUEUEDR_ON
+	EN	Show the DR value in the queue
+	NL	Toon de DR-waarde in de wachtrij
 
 PLUGIN_WAVEFORM_DR_DONE
 	EN	Dynamic range
-	SR	Dinamički opseg
+	NL	Dynamisch bereik
 
 PLUGIN_WAVEFORM_NO_NUMPY
 	EN	measured in Perl, slower; install python3-numpy for a faster scan
-	SR	meri se u Perlu, sporije; za brže skeniranje instalirajte python3-numpy
+	NL	gemeten in Perl, langzamer; installeer python3-numpy voor een snellere scan
+
+PLUGIN_WAVEFORM_LRLABELS
+	EN	L/R with stereo
+	NL	L/R bij stereo
+
+PLUGIN_WAVEFORM_LRLABELS_DESC
+	EN	Marks the two halves of the form "stereo" with a small "L" (left channel, up) and "R" (right channel, down) at the start of the waveform.
+	NL	Markeert de twee helften van de vorm "stereo" met een kleine "L" (linkerkanaal, boven) en "R" (rechterkanaal, onder) aan het begin van de golfvorm.
+
+PLUGIN_WAVEFORM_LRLABELS_ON
+	EN	Show L and R on the stereo form
+	NL	Toon L en R bij de stereovorm
+
+PLUGIN_WAVEFORM_BROWSEDR
+	EN	DR on album pages
+	NL	DR op albumpagina's
+
+PLUGIN_WAVEFORM_BROWSEDR_DESC
+	EN	Shows the DR value of every local track before its length on the browse pages (on the page of an album, in search results...), and the album DR after the title of the album's page and after the line "Album: ..." on its "More info" page. The album DR is shown when every track of the album is measured. Overviews (home rows, grids and lists of albums) get no DR. From red (DR5 and lower) to green (DR14 and higher).
+	NL	Toont de DR-waarde van elk lokaal nummer vóór de lengte op de bladerpagina's (op de pagina van een album, in zoekresultaten...), en het album-DR achter de titel van de albumpagina en achter de regel "Album: ..." op de pagina "Meer info". Het album-DR verschijnt als elk nummer van het album gemeten is. Overzichten (rijen op de startpagina, rasters en lijsten van albums) krijgen geen DR. Van rood (DR5 en lager) tot groen (DR14 en hoger).
+
+PLUGIN_WAVEFORM_BROWSEDR_ON
+	EN	Show the DR value on album pages and with tracks
+	NL	Toon de DR-waarde op albumpagina's en bij nummers
+
+PLUGIN_WAVEFORM_USESTEREO
+	EN	Stereo measurement
+	NL	Stereometing
+
+PLUGIN_WAVEFORM_USESTEREO_DESC
+	EN	When the WaveformStereo plugin is installed and has measured a track, Material shows its waveform: both channels at the file's own sample rate, so the peaks, the dB values and the dynamics are right, and the form "stereo" shows the left channel up and the right one down. Tracks it has not measured yet keep the waveform of this plugin (mono, 11 kHz); a playing track is measured first. The DR tooltip says which measurement a track has.
+	NL	Als de plugin WaveformStereo is geïnstalleerd en een nummer heeft gemeten, toont Material die golfvorm: beide kanalen op de eigen samplefrequentie van het bestand, zodat de pieken, de dB-waarden en de dynamiek kloppen, en de vorm "stereo" toont het linkerkanaal boven en het rechter onder. Nummers die nog niet gemeten zijn houden de golfvorm van deze plugin (mono, 11 kHz); een nummer dat speelt wordt als eerste gemeten. De DR-tooltip zegt welke meting een nummer heeft.
+
+PLUGIN_WAVEFORM_USESTEREO_ON
+	EN	Use the stereo measurement of WaveformStereo
+	NL	De stereometing van WaveformStereo gebruiken
+
+PLUGIN_WAVEFORM_DISPLAY_STEREO
+	EN	Stereo (left up, right down)
+	NL	Stereo (links boven, rechts onder)
+
+PLUGIN_WAVEFORM_CHAIN
+	EN	Signal chain
+	NL	Signaalketen
+
+PLUGIN_WAVEFORM_CHAIN_DESC
+	EN	Shows on the Now Playing page, after the DR value, whether the chain from the file to the amplifier fits together (✓ or ⚠). Clicking it opens the overview: the file, Lyrion (ReplayGain, volume), SqueezeDSP, what goes to the player, the player, the UPnP or AirPlay bridge and the receiver, with what to change when something does not fit (ReplayGain applied twice, a stream made lossy or lower in rate or bits, Audyssey on top of the room correction...). It only reads, it changes nothing.
+	NL	Toont op de Now Playing-pagina, achter de DR-waarde, of de keten van het bestand tot de versterker klopt (✓ of ⚠). Een klik opent het overzicht: het bestand, Lyrion (ReplayGain, volume), SqueezeDSP, wat naar de speler gaat, de speler, de UPnP- of AirPlay-brug en de versterker, met wat je kunt aanpassen als iets niet klopt (ReplayGain dubbel toegepast, een stream die verliesgevend of lager in frequentie of bits wordt, Audyssey bovenop de kamercorrectie...). Het leest alleen, het verandert niets.
+
+PLUGIN_WAVEFORM_CHAIN_ON
+	EN	Show the signal chain
+	NL	Toon de signaalketen
+
+PLUGIN_WAVEFORM_AMP
+	EN	Receivers (Denon, Marantz)
+	NL	Versterkers (Denon, Marantz)
+
+PLUGIN_WAVEFORM_AMP_DESC
+	EN	Up to five Denon or Marantz receivers on the network (their own IP address, not the server's), each with the player that plays through it, for the last step of that player's signal chain: its power, input, volume, listening mode (Pure Direct) and Audyssey, Dynamic EQ and Dynamic Volume. It is asked over its control port (telnet, port 23) only while the overview is open, and the connection is closed at once; the port takes one client at a time. On the receiver, "Network Standby" must be on. A player with no receiver here gets no receiver step.
+	NL	Tot vijf Denon- of Marantz-versterkers op het netwerk (hun eigen IP-adres, niet dat van de server), elk met de speler die erdoor speelt, voor de laatste stap van de signaalketen van die speler: aan/uit, ingang, volume, luisterstand (Pure Direct) en Audyssey, Dynamic EQ en Dynamic Volume. Hij wordt alleen bevraagd via zijn besturingspoort (telnet, poort 23) zolang het overzicht openstaat, en de verbinding wordt meteen gesloten; de poort neemt één client tegelijk aan. Op de versterker moet "Network Standby" aan staan. Een speler zonder versterker hier krijgt geen versterkerstap.
+
+PLUGIN_WAVEFORM_AMP_IP
+	EN	IP address
+	NL	IP-adres
+
+PLUGIN_WAVEFORM_AMP_PLAYER
+	EN	player
+	NL	speler
+
+PLUGIN_WAVEFORM_AMP_NONE
+	EN	(none)
+	NL	(geen)
 
 PLUGIN_WAVEFORM_STATUS
 	EN	Status
-	SR	Stanje
+	NL	Status
 
 PLUGIN_WAVEFORM_STATUS_DESC
 	EN	Tracks with a waveform, and tracks with a measured dynamic range, out of all local tracks in a supported format (FLAC, ALAC, APE, WavPack, WAV, AIFF, MP3, AAC, Ogg, Opus, DSF, DFF). Waveforms from an earlier version stay and get their dynamic range in the next pass. Reload the page to refresh.
-	SR	Pesme sa talasom, i pesme sa izmerenim dinamičkim opsegom, od svih lokalnih pesama u podržanom formatu (FLAC, ALAC, APE, WavPack, WAV, AIFF, MP3, AAC, Ogg, Opus, DSF, DFF). Talasi iz ranije verzije ostaju, a dinamički opseg dobijaju u sledećem prolazu. Osvežite stranicu za novo stanje.
+	NL	Nummers met een golfvorm, en nummers met een gemeten dynamisch bereik, van alle lokale nummers in een ondersteund formaat (FLAC, ALAC, APE, WavPack, WAV, AIFF, MP3, AAC, Ogg, Opus, DSF, DFF). Golfvormen van een eerdere versie blijven staan en krijgen hun dynamisch bereik in de volgende ronde. Laad de pagina opnieuw voor de nieuwe stand.
 
 PLUGIN_WAVEFORM_DONE
 	EN	Done
-	SR	Gotovo
+	NL	Klaar
 
 PLUGIN_WAVEFORM_FAILED
 	EN	could not be read
-	SR	nije moglo da se pročita
+	NL	niet te lezen
 
 PLUGIN_WAVEFORM_NOW
 	EN	Now
-	SR	Sada
+	NL	Nu
 
 PLUGIN_WAVEFORM_ALL_DONE
 	EN	The whole library is done.
-	SR	Cela biblioteka je gotova.
+	NL	De hele bibliotheek is klaar.
 
 PLUGIN_WAVEFORM_SCAN_OFF
 	EN	The scan is off.
-	SR	Skeniranje je isključeno.
+	NL	Het scannen staat uit.
 
 PLUGIN_WAVEFORM_HALTED
 	EN	Paused: many tracks in a row could not be read. The reason is in the server log (Waveform, ERROR). The scan continues when a track succeeds, after the next library rescan, or when you switch the scan off and on.
-	SR	Zaustavljeno: mnogo pesama zaredom nije moglo da se pročita. Razlog je u logu servera (Waveform, ERROR). Skeniranje se nastavlja kad neka pesma uspe, posle sledećeg skeniranja biblioteke, ili kad isključite i ponovo uključite skeniranje.
+	NL	Gepauzeerd: veel nummers achter elkaar waren niet te lezen. De reden staat in het serverlog (Waveform, ERROR). Het scannen gaat verder als een nummer lukt, na de volgende bibliotheekscan, of als je het scannen uit en weer aan zet.
 
 PLUGIN_WAVEFORM_IDLE
 	EN	Waiting (the library scan of the server runs, or the next step is about to start).
-	SR	Čeka (server skenira biblioteku, ili sledeći korak upravo kreće).
+	NL	Wacht (de server scant de bibliotheek, of de volgende stap begint zo).
 
 PLUGIN_WAVEFORM_WINDOWS
 	EN	Waveform does not run on Windows yet, so no waveforms are computed. It works on Linux, piCorePlayer included.
-	SR	Waveform još ne radi na Windowsu, pa se talasi ne računaju. Radi na Linuxu, i na piCorePlayer-u.
+	NL	Waveform werkt nog niet op Windows, dus er worden geen golfvormen berekend. Het werkt op Linux, ook op piCorePlayer.
 
 PLUGIN_WAVEFORM_NO_SOX
 	EN	The sox program that comes with the server was not found, so no waveforms are computed.
-	SR	Program sox koji dolazi uz server nije pronađen, pa se talasi ne računaju.
+	NL	Het programma sox dat bij de server hoort is niet gevonden, dus er worden geen golfvormen berekend.
 
 PLUGIN_WAVEFORM_FAILED_LIST
 	EN	Failed tracks
-	SR	Neuspele pesme
+	NL	Mislukte nummers
 
 PLUGIN_WAVEFORM_FAILED_LIST_DESC
 	EN	Tracks whose waveform could not be computed, with the error from sox or the decoder. A failed track is tried again after a week, or when its file changes. To try them all now, tick the box and save.
-	SR	Pesme čiji talas nije mogao da se izračuna, sa greškom koju je dao sox ili dekoder. Neuspela pesma se ponovo pokušava posle nedelju dana, ili kad se njen fajl promeni. Da se sve pokušaju odmah, označite polje i sačuvajte.
+	NL	Nummers waarvan de golfvorm niet berekend kon worden, met de foutmelding van sox of de decoder. Een mislukt nummer wordt na een week opnieuw geprobeerd, of als het bestand verandert. Vink het vakje aan en sla op om ze nu allemaal opnieuw te proberen.
 
 PLUGIN_WAVEFORM_FAILED_TRACKS
 	EN	failed tracks
-	SR	neuspelih pesama
+	NL	mislukte nummers
 
 PLUGIN_WAVEFORM_FAILED_NEWEST
 	EN	the newest
-	SR	najnovijih
+	NL	de nieuwste
 
 PLUGIN_WAVEFORM_FAILED_NO_REASON
 	EN	no reason stored (failed before version 0.6.5)
-	SR	razlog nije zapamćen (neuspeh pre verzije 0.6.5)
+	NL	geen reden bewaard (mislukt vóór versie 0.6.5)
 
 PLUGIN_WAVEFORM_RETRY_ON
 	EN	Try the failed tracks again
-	SR	Ponovo pokušaj neuspele pesme
+	NL	De mislukte nummers opnieuw proberen
 
 PLUGIN_WAVEFORM_CLEAR
 	EN	Start over
-	SR	Ispočetka
+	NL	Opnieuw beginnen
 
 PLUGIN_WAVEFORM_CLEAR_DESC
 	EN	Deletes all stored waveforms; they are computed again.
-	SR	Briše sve sačuvane talase; računaju se ponovo.
+	NL	Wist alle bewaarde golfvormen; ze worden opnieuw berekend.
 
 PLUGIN_WAVEFORM_CLEAR_ON
 	EN	Delete all waveforms when saving
-	SR	Obriši sve talase pri čuvanju
+	NL	Alle golfvormen wissen bij het opslaan

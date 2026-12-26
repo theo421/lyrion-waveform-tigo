@@ -1,0 +1,44 @@
+<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>voorbeeld</title>
+<link rel="stylesheet" href="material-assets/vuetify.min.css"><link rel="stylesheet" href="material-assets/style.css"><link rel="stylesheet" href="material-assets/dark.css">
+<style>
+@font-face { font-family: 'Material Icons'; src: url(material-assets/MaterialIcons.ttf) format('truetype'); }
+:root { --primary-color:#4a8fd8; --active-color:#4a8fd8; --accent-color:#4a8fd8; --highlight-rgb:74,143,216; --color-mix-supported:1; }
+html, body { margin:0; height:100%; }
+.np-tech { position:absolute; bottom:40px; width:100%; text-align:center; font-size:13px; }
+</style></head><body>
+<div data-app="true" class="application theme--dark" id="app" style="position:absolute;inset:0;background:#2a2a2a">
+<div class="np-tech" id="tech">ALAC, 16 bit, 44,1 kHz · 15 van 26</div>
+<div class="pbar"><div class="value" style="background:#4a8fd8"></div></div>
+<!-- Material's own box "transcoding", with its own markup (info-dialog.js), for comparison -->
+<div id="mat" class="v-dialog__content v-dialog__content--active" style="display:none">
+ <div class="v-dialog v-dialog--active v-dialog--scrollable" style="width:350px"><div class="v-card v-sheet theme--dark">
+  <div class="v-card__text"><v-header class="item-info-header">Bron</v-header><p class="item-info-text">970kb/s, 16bit, 44.1kHz, alc</p>
+   <v-header class="item-info-header">Getranscodeerd</v-header><p class="item-info-text">705kb/s, 16bit, 44.1kHz, flc</p></div>
+  <div class="v-card__actions"><div class="spacer"></div><button type="button" class="v-btn v-btn--flat theme--dark"><div class="v-btn__content">Sluiten</div></button></div>
+ </div></div></div>
+<div id="matov" class="v-overlay v-overlay--active" style="display:none"></div>
+</div>
+<script>
+const CHAIN = { player:{name:"DENON-3312 [UPnP]", id:"bb:bb:cd:24:65:26", model_name:"UPnPBridge", max_rate:96000, volume:20},
+  file:{format:"alc", rate:44100, bits:16, bitrate:970000, dr:8}, lms:{rg_mode:0}, route:"squeezedsp",
+  dsp:{on:1, rg:1, rg_mode:3, preamp:0, balance:3, fir:"RoomEQ_bb.wav", roomeq:1, fir_strength:100, peq:0, loudness:0},
+  stream:{format:"flc", rate:44100, bits:16, bits_dsp:24, bitrate:1342000, bitrate_measured:1342000, transcoded:1},
+  bridge:{type:"upnp", friendly_name:"DENON:[AVR-3312]", mode:"flc,r:44100,s:24,flow", volume_on_play:"1"},
+  amp:{ok:1, power:"ON", input:"NET/USB", volume_db:-46.5, mode:"PURE DIRECT", name:"Denon"},
+  warnings:[ {level:"warn", code:"balance", block:"dsp", args:{balance:3}, ignored: location.hash == "#active" ? 0 : 1} ] };
+const np = { $options:{name:"lms-now-playing"}, playerStatus:{ isplaying:1, current:{ url:"file:///x.m4a", pospc:30, duration:240 }, playlist:{current:1, count:5} },
+  $children:[], $store:{ state:{ player:{ id:"bb:bb:cd:24:65:26" } } } };
+var app = { $children:[np] };
+function lmsCommand(p, cmd) {
+  if (cmd[1] == "chain") return Promise.resolve({ data:{ result:{ chain: JSON.parse(JSON.stringify(CHAIN)) } } });
+  if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0 } } });
+  return Promise.resolve({ data:{ result:{} } });
+}
+</script>
+<script src="../../src/Waveform/HTML/EN/plugins/Waveform/material/waveform-material.js"></script>
+<script>
+setTimeout(() => {
+  if (location.hash == "#material") { document.getElementById("mat").style.display = ""; document.getElementById("matov").style.display = ""; return; }
+  const dot = document.querySelector(".wf-chain"); if (dot) dot.click();
+}, 1200);
+</script></body></html>
