@@ -35,6 +35,37 @@ my %b = (out => '/o.json', sox => '/b/sox', perl => 'perl', root => '/p', decode
 like $C->can('build')->(%b, item => { file => '/m/a.m4a', type => 'alc', start => 10, end => 20 }),
 	qr{^'/b/faad' '-q' '-w' '-f' '1' '/m/a.m4a' \| '/b/sox' '-V1' '-D' '--ignore-length' '-t' 'wav' '-' '-t' 'wav' .* 'trim' '10' '=20' \| }, 'ALAC: faad | sox (cue part through trim)';
 like $C->can('build')->(%b, item => { file => '/m/b.m4a', type => 'alcx' }), qr{^'/b/faad' '-q' '-w' '-f' '1' '/m/b.m4a' \| '/b/sox' }, 'alcx: faad | sox, as ALAC';
+
+# a .wav with MP3 inside is read as MP3 (sox: "WAV file encoding `MP3' is not supported"); PCM stays WAV
+{
+	require File::Temp;
+	my $dir = File::Temp::tempdir(CLEANUP => 1);
+	my $wav = sub {
+		my ($name, $tag, $sub) = @_;
+		my $fmt = pack('v', $tag) . pack('vVVvv', 2, 44100, 176400, 4, 16) . (defined $sub ? pack('vvVv', 22, 16, 3, $sub) . ("\0" x 14) : '');
+		my $data = "LIST" . pack('V', 4) . "INFO" . 'fmt ' . pack('V', length $fmt) . $fmt . 'data' . pack('V', 0);
+		open my $fh, '>:raw', "$dir/$name" or die $!;
+		print $fh 'RIFF', pack('V', 4 + length $data), 'WAVE', $data;
+		close $fh;
+		return "$dir/$name";
+	};
+	my $mp3 = $wav->('mp3.wav', 0x55);
+	my $ext = $wav->('ext.wav', 0xFFFE, 0x55);
+	my $pcm = $wav->('pcm.wav', 1);
+	ok $C->can('wav_is_mpeg')->($mp3), 'wav_is_mpeg: MP3 in WAV (after a LIST chunk)';
+	ok $C->can('wav_is_mpeg')->($ext), 'wav_is_mpeg: MP3 in WAVE_FORMAT_EXTENSIBLE';
+	ok !$C->can('wav_is_mpeg')->($pcm), 'wav_is_mpeg: PCM is not';
+	ok !$C->can('wav_is_mpeg')->("$dir/none.wav"), 'wav_is_mpeg: a missing file is not';
+	like $C->can('build')->(%b, item => { file => $mp3, type => 'wav' }), qr{^'/b/sox' '-V1' '-D' '-t' 'mp3' '\Q$mp3\E' }, 'MP3 in WAV: sox -t mp3';
+	unlike $C->can('build')->(%b, item => { file => $pcm, type => 'wav' }), qr{'-t' 'mp3'}, 'PCM WAV: no -t mp3';
+}
+
+# no lowpass when the track is at 20 kHz or less (sox refuses a lowpass at half the rate or above)
+unlike $C->can('build')->(%b, item => { file => '/m/low.mp3', type => 'mp3', rate => 16000 }), qr{'lowpass'}, '16 kHz: no lowpass';
+like $C->can('build')->(%b, item => { file => '/m/cd.mp3', type => 'mp3', rate => 44100 }), qr{'lowpass' '10000'}, '44.1 kHz: lowpass 10000';
+like $C->can('build')->(%b, item => { file => '/m/x.mp3', type => 'mp3' }), qr{'lowpass' '10000'}, 'rate unknown: lowpass 10000';
+like $C->can('build')->(%b, item => { file => '/m/d.dsf', type => 'dsf', rate => 2822400 }), qr{'lowpass' '10000'}, 'DSD: lowpass';
+is $C->can('item')->(url => 'file:///m/a.mp3', type => 'mp3', rate => 16000)->{rate}, 16000, 'item: the rate from the library';
 like $C->can('build')->(%b, item => { file => '/m/a.ape', type => 'ape' }), qr{^'/b/mac' '/m/a.ape' '-' '-d' \| '/b/sox' '-V1' '-D' '--ignore-length'}, 'APE: mac';
 like $C->can('build')->(%b, item => { file => '/m/a.wv', type => 'wvp' }), qr{^'/b/wvunpack' '/m/a.wv' '-wq' '-o' '-' \| }, 'WavPack: wvunpack';
 like $C->can('build')->(%b, item => { file => '/m/a.dsf', type => 'dsf' }), qr{'-c' '2' '-' 'rate' '-m' '88200' 'sinc' '-24k' \| }, 'DSD: to PCM 88.2 kHz up to 24 kHz';
