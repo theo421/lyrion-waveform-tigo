@@ -87,10 +87,10 @@
             ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", note: "opmerking", notes: "opmerkingen", asking: "bezig met vragen…",
             nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
             on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker",
-            width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", transcodedDsp: "omgezet door SqueezeDSP", reencodedDsp: "opnieuw gecodeerd door SqueezeDSP",
+            width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", decoded: "uitgepakt", repacked: "opnieuw verpakt (lossless)", reencoded: "opnieuw gecodeerd (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "niets toegepast", byLyrion: "Lyrion", gets: "{name} krijgt",
             max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
-            volDevice: "volume op het apparaat", volIgnored: "volume van Lyrion genegeerd", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
-            rgModes: ["uit", "nummer", "album", "slim"], volumeModes: ["volume genegeerd", "volume in de brug", "volume op het apparaat"],
+            volCtl: "Lyrion-volume:", volInBridge: "digitaal in de brug", volIgnored: "genegeerd (regel op de {dev})", volFixed: "vaste uitgang (regel op de {amp})", ampWord: "versterker", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", measuring: "bitrate: wordt gemeten", lossless: "lossless", lossy: "lossy", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
+            rgModes: ["uit", "nummer", "album", "slim"],
             blocks: { file: "Bestand", stream: "Naar de speler", toBridge: "Naar de brug", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
             asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP", airplayDevice: "AirPlay",
@@ -135,10 +135,10 @@
             ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", note: "note", notes: "notes", asking: "asking…",
             nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
             on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left",
-            width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", transcodedDsp: "converted by SqueezeDSP", reencodedDsp: "encoded again by SqueezeDSP",
+            width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", decoded: "decoded", repacked: "repacked (lossless)", reencoded: "re\u2011encoded (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "nothing applied", byLyrion: "Lyrion", gets: "{name} gets",
             max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
-            volDevice: "volume on the device", volIgnored: "Lyrion's volume ignored", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", unreachable: "not reachable", standby: "standby", input: "input",
-            rgModes: ["off", "track", "album", "smart"], volumeModes: ["volume ignored", "volume in the bridge", "volume on the device"],
+            volCtl: "Lyrion volume:", volInBridge: "digital in the bridge", volIgnored: "ignored (set it on the {dev})", volFixed: "fixed output (set it on the {amp})", ampWord: "amplifier", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", measuring: "bitrate: being measured", lossless: "lossless", lossy: "lossy", unreachable: "not reachable", standby: "standby", input: "input",
+            rgModes: ["off", "track", "album", "smart"],
             blocks: { file: "File", stream: "To the player", toBridge: "To the bridge", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
             asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP", airplayDevice: "AirPlay",
@@ -180,8 +180,9 @@
     } };
     var T = TEXTS.en;
 
+    var serverLang = "";       // the language of Lyrion's settings (pref "language"), asked with the display options
     function setLanguage() {
-        var root = document.documentElement, lang = (root && root.getAttribute && root.getAttribute("lang")) || navigator.language || "";
+        var root = document.documentElement, lang = serverLang || (root && root.getAttribute && root.getAttribute("lang")) || navigator.language || "";
         T = /^nl/i.test(lang) ? TEXTS.nl : TEXTS.en;
     }
 
@@ -375,6 +376,10 @@
             return;
         }
         prefAsked = Date.now();
+        lmsCommand("", ["pref", "language", "?"]).then(function (resp) {
+            var l = resp && resp.data && resp.data.result && resp.data.result._p2;
+            serverLang = l ? "" + l : "";
+        }).catch(function () {});
         lmsCommand("", ["waveform", "display"]).then(function (resp) {
             var res = (resp && resp.data && resp.data.result) || {};
             for (var k in opts) {
@@ -630,7 +635,10 @@
             ".wf-step.wf-st-error .wf-step-icon { color: #ef5350; background: rgba(239,83,80,.15); }" +
             ".wf-step-main { flex: 1; min-width: 0; padding-top: 1px; }" +
             ".wf-step-main .item-info-text { margin-bottom: 14px; }" +
-            ".wf-step-main .wf-heard { display: flex; align-items: center; gap: 5px; margin: -10px 0 14px; font-size: var(--small-font-size, 12px); opacity: .7; }" +
+            ".wf-step-main .wf-heard { display: flex; align-items: flex-start; gap: 5px; margin: -10px 0 14px; font-size: var(--small-font-size, 12px); opacity: .7; }" +
+            ".wf-step-main .wf-heard + .wf-heard { margin-top: -12px; }" +
+            // what you hear stands apart from the chain: an empty line before it
+            ".wf-step-main .wf-heard + .wf-heard.wf-hear { margin-top: 6px; }" +
             ".wf-heard-icon { font-size: 15px; }" +
             ".wf-step-status { font-size: 18px; }" +
             ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
@@ -1469,7 +1477,7 @@
     }
 
     // Material Icons (Material Skin loads the font): status and the steps of the chain
-    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd", heard: "\ue310",
+    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd", heard: "\ue310", gets: "\ue890",
         file: "\ue030", lms: "\ue875", dsp: "\ue429", stream: "\ue8d4", player: "\ue32d", airplay: "\ue055", upnp: "\ue307", amp: "\ue049" };
 
     // in the format line: outlined, as Material's own mark there (transcoding)
@@ -1600,25 +1608,45 @@
         if (s.format) {
             var route = through ? "SqueezeDSP" : "native" == c.route ? C.native : c.route && "unknown" != c.route ? c.route : null;
             var st = { format: s.format, rate: s.rate, bits: s.bits_dsp || s.bits };
-            var kb = fmtKbps(s.bitrate_measured || s.bitrate);
-            blocks.push({ key: "stream", title: b ? C.blocks.toBridge : C.blocks.stream, lines: [fmtTech(st) + (s.bits_dsp && s.bits_dsp != s.bits ? " (" + C.dspBits + ")" : ""),
-                kb ? kb + (s.bitrate_measured ? " (" + C.measured + ")" : s.bitrate_guess ? " (" + C.guess + ")" : "") : null,
+            // the bitrate only when it is real: passed on unchanged = the file's; measured from the bytes the player
+            // received; PCM worked out exactly; MP3/AAC the set bitrate. Lyrion's guess for a FLAC it makes (half of
+            // PCM) is not shown: after SqueezeDSP it is often less than half the real one; "measuring" until measured
+            var pcmOut = /^(pcm|wav|aif)$/.test(s.format), kb;
+            if (!s.transcoded && !through) {
+                kb = fmtKbps((c.file || {}).bitrate || s.bitrate) || null;    // passed on as it is: the file's own
+            } else if (s.bitrate_measured) {
+                kb = fmtKbps(s.bitrate_measured) + " (" + C.measured + ")";
+            } else if (pcmOut && s.rate && st.bits) {
+                kb = fmtKbps(s.rate * st.bits * 2);
+            } else if (LOSSY[s.format]) {
+                kb = fmtKbps(s.bitrate) || null;
+            } else {
+                kb = C.measuring;
+            }
+            blocks.push({ key: "stream", title: b ? C.blocks.toBridge : C.blocks.stream, lines: [fmtTech(st),
+                kb,
                 // SqueezeDSP decodes every track and encodes it again (its rule mp3-mp3: lame --decode | SqueezeDSP --formatout=MP3),
                 // also when Lyrion calls it not converted because the format stays the same
-                through ? (s.transcoded ? C.transcodedDsp : C.reencodedDsp) : s.transcoded ? C.transcoded : C.unchanged, through ? null : route] });
+                streamSteps(c)] });
         }
         if (!b) {
-            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null] });
+            // the volume: digital in the player, or (fixed output) on the amplifier
+            // what Lyrion's volume slider does: scale the signal digitally in the player, or nothing (a fixed output: the
+            // amplifier's knob sets the volume and the signal stays bit-perfect)
+            // (only a fixed output is shown; digital volume in a player is the usual case and harmless)
+            var vol = "0" == "" + p.dvc ? C.volCtl + "\u00a0" + C.volFixed.replace("{amp}", (a && a.name) || C.ampWord) : null;
+            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, vol] });
         }
         if (b) {
+            var devName = (a && a.name) || b.friendly_name || b.name || C.blocks.device;
             var bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null];
             if ("airplay" == b.type) {
                 bl.push("16\u00a0bit / 44,1\u00a0kHz".replace(",", T.comma ? "," : "."), "1" == b.alac_encode ? "ALAC" : "PCM",
-                    C.volumeModes[b.volume_mode] || null);
+                    "1" == b.volume_mode ? C.volCtl + "\u00a0" + C.volInBridge : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : null);    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)
             } else {
                 bl.push(fmtMode(b.mode),
                     /\bflow\b/.test(b.mode || "") ? C.gaplessFlow : "0" == b.accept_nexturi ? C.gaplessOff : C.gaplessNext,
-                    "-1" == b.volume_on_play ? C.volIgnored : C.volDevice);
+                    "-1" == b.volume_on_play ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : null);    // ignored (shown), or passed to the device's own volume (usual: not shown)
             }
             blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, lines: bl });
             if (!a) {    // the device the bridge sends to (with a receiver set, its step says it)
@@ -1663,17 +1691,81 @@
     }
 
     // what the last step gets: the stream, or what the bridge makes of it
+    // every item after a bullet starts with a capital ("max. 96 kHz" -> "Max. 96 kHz"), but only when its first word is all
+    // small letters: names with their own spelling ("tvOS Player", "iPhone") and units ("kb/s") stay as they are
+    function capital(t) {
+        t = "" + t;
+        var w = /^[^\s\u00a0:.,(]+/.exec(t);
+        return w && w[0] == w[0].toLowerCase() && /^[a-z\u00e0-\u00ff]/.test(t) && !/^(kb\/s|kHz)/.test(t) ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+    }
+
+    // what SqueezeDSP does to the sound, by name (what is on in its settings), or null when nothing
+    function dspOps(d) {
+        var C = T.chain, ops = [];
+        if (d.fir) {
+            ops.push(d.roomeq ? "Room EQ" : "FIR");
+        }
+        if (d.peq) {
+            ops.push("PEQ");
+        }
+        if (d.rg) {
+            ops.push("ReplayGain");
+        }
+        if (d.loudness) {
+            ops.push("Loudness");
+        }
+        if (d.preamp) {
+            ops.push("Preamp\u00a0" + fmtGain(d.preamp));
+        }
+        if (d.balance) {
+            ops.push(C.balance + "\u00a0" + fmtGain(d.balance));
+        }
+        if (d.width) {
+            ops.push(C.width + "\u00a0" + d.width);
+        }
+        if (d.crossfeed) {
+            ops.push("Crossfeed");
+        }
+        if (d.delay) {
+            ops.push(C.delay + "\u00a0" + fmtNum(d.delay, 1) + "\u00a0ms");
+        }
+        return ops.length ? ops : null;
+    }
+
+    // what happens to the stream, in order: "decoded → Room EQ · ReplayGain → re-encoded (lossy)", "bit-perfect" when
+    // it goes as it is; lossless packing is "repacked", lossy is "re-encoded" (it loses information again)
+    function streamSteps(c) {
+        var C = T.chain, s = c.stream || {}, f = c.file || {}, through = "squeezedsp" == c.route;
+        if (!through && !s.transcoded) {
+            return C.bitPerfect;
+        }
+        var pack = /^(pcm|wav|aif)$/.test(s.format) ? C.asPcm : LOSSY[s.format] ? C.reencoded : C.repacked;
+        if (through) {
+            var ops = (c.dsp || {}).on ? dspOps(c.dsp) : null;    // off (bypass): its settings are not applied
+            return "SqueezeDSP: " + [C.decoded, ops ? ops.join(" \u00b7 ") : C.nothingApplied, pack].join(" \u2192 ");
+        }
+        var prog = c.route && !/^(native|unknown|other)$/.test(c.route) ? c.route : null;
+        return C.byLyrion + (prog ? " (" + prog + ")" : "") + ": " + C.decoded + " \u2192 " + pack;
+    }
+
+    // what the last step gets, by its weakest link (as Lyrion's maintainer put it: show what limits the quality):
+    // the format, bits and rate of what arrives, the rate never above the file's, and every lossy step on the way
+    // with its bitrate (an MP3 sent on as FLAC is still an MP3); "lossless" when there is none
     function heard(c) {
-        var s = c.stream || {}, b = c.bridge;
+        var C = T.chain, f = c.file || {}, s = c.stream || {}, b = c.bridge, through = "squeezedsp" == c.route;
         if (!s.format) {
             return null;
         }
-        var o = { format: s.format, rate: +s.rate, bits: +(s.bits_dsp || s.bits) }, kb = null;
-        if (!b) {
-            kb = fmtKbps(s.bitrate_measured || s.bitrate);
-        } else if ("airplay" == b.type) {
+        var o = { format: s.format, rate: +s.rate, bits: +(s.bits_dsp || s.bits) }, lossy = [];
+        if (LOSSY[f.format]) {
+            lossy.push(fmtFormat(f.format) + (f.bitrate ? " " + fmtKbps(f.bitrate) : ""));
+        }
+        if (LOSSY[s.format] && (s.transcoded || through)) {
+            lossy.push(fmtFormat(s.format) + (s.bitrate ? " " + fmtKbps(s.bitrate) : ""));
+        }
+        if (b && "airplay" == b.type) {
             o = { format: "1" == b.alac_encode ? "alc" : "pcm", rate: 44100, bits: 16 };
-        } else {
+        } else if (b) {
             var parts = ("" + (b.mode || "thru")).split(","), codec = parts[0].split(":")[0];
             if ({ flc: 1, pcm: 1, wav: 1, aif: 1, mp3: 1, aac: 1 }[codec]) {
                 o.format = codec;
@@ -1686,11 +1778,28 @@
                     o.bits = +z[1];
                 }
             });
+            if (LOSSY[o.format]) {
+                lossy.push(fmtFormat(o.format));
+            }
         }
-        if ("pcm" == o.format || "wav" == o.format || "aif" == o.format) {
-            kb = fmtKbps(o.rate * o.bits * 2);
+        // the content: the source's quality, never better than the weakest link (a lossy step: its format and bitrate;
+        // the rate never above the file's or the delivered one), and what SqueezeDSP does to it
+        var rate = Math.min(+f.rate || o.rate, o.rate || +f.rate);
+        var dsd = /^(dsf|dff)$/.test(f.format || "");    // 1 bit at 2.8 MHz and more: the PCM made of it is what counts
+        var hear = lossy.length ? lossy[0] + " (" + C.lossy + ")"
+            : fmtTech({ format: "", bits: dsd ? o.bits : +f.bits || o.bits, rate: dsd ? o.rate : rate }).replace(/^\?\s*\u00b7\s*/, "")
+              + " (" + C.lossless + (dsd ? ", DSD \u2192 PCM" : "") + ")";
+        // what changes the sound on the way: SqueezeDSP's parts (when it is on), and Lyrion's own ReplayGain
+        var ops = (through && (c.dsp || {}).on ? dspOps(c.dsp) : null) || [];
+        if ((c.lms || {}).rg_mode && null != (c.lms || {}).rg_applied && 0 != +c.lms.rg_applied) {
+            ops.push("ReplayGain (Lyrion)");
         }
-        return fmtTech(o) + (kb ? " \u00b7 " + kb : "");
+        if (ops.length) {
+            hear += " \u00b7 " + ops.join(" \u00b7 ");
+        }
+        // the package it arrives in (only its form: the content is above)
+        var pcm = /^(pcm|wav|aif)$/.test(o.format) && o.rate && o.bits ? fmtKbps(o.rate * o.bits * 2) : null;
+        return { hear: hear, gets: fmtTech(o) + (pcm ? " \u00b7 " + pcm : "") };
     }
 
     function renderChain() {
@@ -1746,12 +1855,15 @@
                 }
                 main.appendChild(h);
                 var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
-                main.appendChild(node("p", "item-info-text", lines.join(" \u00b7 ")));
+                main.appendChild(node("p", "item-info-text", lines.map(capital).join(" \u00b7 ")));
                 if (bk.heard) {
-                    var hd = node("p", "wf-heard");
-                    hd.appendChild(node("span", "mfi wf-heard-icon", ICONS.heard));
-                    hd.appendChild(node("span", "", C.heard + ": " + bk.heard));
-                    main.appendChild(hd);
+                    // first the package the device gets, then (the last line) what you hear
+                    [[ICONS.gets, C.gets.replace("{name}", "player" == bk.key && bk.lines[0] ? bk.lines[0] : bk.title), bk.heard.gets], [ICONS.heard, C.heard, bk.heard.hear]].forEach(function (r) {
+                        var hd = node("p", "wf-heard" + (r[0] == ICONS.heard ? " wf-hear" : ""));
+                        hd.appendChild(node("span", "mfi wf-heard-icon", r[0]));
+                        hd.appendChild(node("span", "", r[1] + ": " + r[2]));
+                        main.appendChild(hd);
+                    });
                 }
                 step.appendChild(main);
                 text.appendChild(step);
