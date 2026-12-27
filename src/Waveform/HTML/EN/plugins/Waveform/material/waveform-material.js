@@ -197,7 +197,7 @@
     var curDuration = 0;       // its length in seconds (the time in the tooltip)
     var tipEl = null, tipTimer = null;
     var menuEl = null, menuTheme = "theme--dark";    // the menu of the DR value
-    var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark";
+    var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark", chainShown = null;
     var queueDr = {};          // track id -> DR (null: none)
     var albumDr = {};          // album id -> album DR (null: none, or not every track measured)
     var queueAsked = 0, queueBusy = false;
@@ -1855,7 +1855,14 @@
         if (!chainEl) {
             return;
         }
-        var content = chainEl.querySelector(".v-dialog__content");
+        // built again on every answer (the measured bitrate changes): not when nothing changed, and where it was
+        // scrolled to stays (on a phone the window scrolls, and it jumped to the top)
+        var content = chainEl.querySelector(".v-dialog__content"), old = content.querySelector(".v-dialog"), shown = JSON.stringify(chainData);
+        if (old && shown == chainShown) {
+            return;
+        }
+        chainShown = shown;
+        var oldText = old && old.querySelector(".v-card__text"), scrolled = old ? [old.scrollTop || 0, (oldText && oldText.scrollTop) || 0] : null;
         while (content.firstChild) {
             content.removeChild(content.firstChild);
         }
@@ -1946,6 +1953,10 @@
         card.appendChild(actions);
         dlg.appendChild(card);
         content.appendChild(dlg);
+        if (scrolled) {
+            dlg.scrollTop = scrolled[0];
+            text.scrollTop = scrolled[1];
+        }
     }
 
     // the level in dB under the mouse or finger (also over Material's own bar)
