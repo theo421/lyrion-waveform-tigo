@@ -1577,30 +1577,30 @@
         }
         blocks.push({ key: "lms", title: "Lyrion", lines: lms });
         if (through) {
-            var dl = [d.on ? C.dspOn : C.dspOff];
-            if (d.on) {
-                dl.push(C.rg + ": " + (d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
-                if (d.preamp) {
-                    dl.push("Preamp\u00a0" + fmtGain(d.preamp));
+            var dl = [+d.on ? C.dspOn : C.dspOff];
+            if (+d.on) {
+                dl.push(C.rg + ": " + (+d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
+                if (+d.preamp) {
+                    dl.push("Preamp\u00a0" + fmtGain(+d.preamp));
                 }
                 if (d.fir) {
-                    dl.push((d.roomeq ? "Room EQ" : "FIR " + d.fir) + (100 != d.fir_strength ? " " + d.fir_strength + "%" : ""));
+                    dl.push((+d.roomeq ? "Room EQ" : "FIR " + d.fir) + (100 != d.fir_strength ? " " + d.fir_strength + "%" : ""));
                 }
-                if (d.peq) {
-                    dl.push("PEQ " + d.peq + " " + C.bands);
+                if (+d.peq) {
+                    dl.push("PEQ " + +d.peq + " " + C.bands);
                 }
-                dl.push("Loudness " + (d.loudness ? C.on + (d.loudness_level ? " (" + d.loudness_level + ")" : "") : C.off));
-                if (d.balance) {
-                    dl.push(C.balance + "\u00a0" + fmtGain(d.balance));
+                dl.push("Loudness " + (+d.loudness ? C.on + (d.loudness_level ? " (" + d.loudness_level + ")" : "") : C.off));
+                if (+d.balance) {
+                    dl.push(C.balance + "\u00a0" + fmtGain(+d.balance));
                 }
-                if (d.width) {
-                    dl.push(C.width + "\u00a0" + d.width);
+                if (+d.width) {
+                    dl.push(C.width + "\u00a0" + +d.width);
                 }
                 if (d.crossfeed) {
                     dl.push("Crossfeed " + d.crossfeed);
                 }
-                if (d.delay) {
-                    dl.push(C.delay + "\u00a0" + fmtNum(d.delay, 1) + " ms");
+                if (+d.delay) {
+                    dl.push(C.delay + "\u00a0" + fmtNum(+d.delay, 1) + " ms");
                 }
             }
             blocks.push({ key: "dsp", title: "SqueezeDSP", lines: dl });
@@ -1703,31 +1703,31 @@
     function dspOps(d) {
         var C = T.chain, ops = [];
         if (d.fir) {
-            ops.push(d.roomeq ? "Room EQ" : "FIR");
+            ops.push(+d.roomeq ? "Room EQ" : "FIR");
         }
-        if (d.peq) {
+        if (+d.peq) {
             ops.push("PEQ");
         }
-        if (d.rg) {
+        if (+d.rg) {
             ops.push("ReplayGain");
         }
-        if (d.loudness) {
+        if (+d.loudness) {
             ops.push("Loudness");
         }
-        if (d.preamp) {
-            ops.push("Preamp\u00a0" + fmtGain(d.preamp));
+        if (+d.preamp) {
+            ops.push("Preamp\u00a0" + fmtGain(+d.preamp));
         }
-        if (d.balance) {
-            ops.push(C.balance + "\u00a0" + fmtGain(d.balance));
+        if (+d.balance) {
+            ops.push(C.balance + "\u00a0" + fmtGain(+d.balance));
         }
-        if (d.width) {
-            ops.push(C.width + "\u00a0" + d.width);
+        if (+d.width) {
+            ops.push(C.width + "\u00a0" + +d.width);
         }
         if (d.crossfeed) {
             ops.push("Crossfeed");
         }
-        if (d.delay) {
-            ops.push(C.delay + "\u00a0" + fmtNum(d.delay, 1) + "\u00a0ms");
+        if (+d.delay) {
+            ops.push(C.delay + "\u00a0" + fmtNum(+d.delay, 1) + "\u00a0ms");
         }
         return ops.length ? ops : null;
     }
@@ -1741,7 +1741,7 @@
         }
         var pack = /^(pcm|wav|aif)$/.test(s.format) ? C.asPcm : LOSSY[s.format] ? C.reencoded : C.repacked;
         if (through) {
-            var ops = (c.dsp || {}).on ? dspOps(c.dsp) : null;    // off (bypass): its settings are not applied
+            var ops = +(c.dsp || {}).on ? dspOps(c.dsp) : null;    // off (bypass): its settings are not applied
             return "SqueezeDSP: " + [C.decoded, ops ? ops.join(" \u00b7 ") : C.nothingApplied, pack].join(" \u2192 ");
         }
         var prog = c.route && !/^(native|unknown|other)$/.test(c.route) ? c.route : null;
@@ -1790,7 +1790,7 @@
             : fmtTech({ format: "", bits: dsd ? o.bits : +f.bits || o.bits, rate: dsd ? o.rate : rate }).replace(/^\?\s*\u00b7\s*/, "")
               + " (" + C.lossless + (dsd ? ", DSD \u2192 PCM" : "") + ")";
         // what changes the sound on the way: SqueezeDSP's parts (when it is on), and Lyrion's own ReplayGain
-        var ops = (through && (c.dsp || {}).on ? dspOps(c.dsp) : null) || [];
+        var ops = (through && +(c.dsp || {}).on ? dspOps(c.dsp) : null) || [];
         if ((c.lms || {}).rg_mode && null != (c.lms || {}).rg_applied && 0 != +c.lms.rg_applied) {
             ops.push("ReplayGain (Lyrion)");
         }
