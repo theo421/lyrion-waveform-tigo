@@ -228,7 +228,7 @@ const flush = () => new Promise(r => setImmediate(r));
   console.log('klik in dialoog: nog open', isOpen());
   root.onmousedown(ev(dlg)); root.onclick(ev(root));
   console.log('tekst selecteren, buiten loslaten: nog open', isOpen());
-  console.log('laatste stap:', dlg.querySelectorAll('.wf-heard').map(h => h.children[1].textContent).join());
+  console.log('laatste stap:', dlg.querySelectorAll('.wf-heard').map(h => h.children[1].children.map(x => x.textContent).join('')).join());
   root.onmousedown(ev(overlay)); root.onclick(ev(overlay));
   console.log('klik naast de dialoog: gesloten', !isOpen());
   dot.onclick({ preventDefault() {}, stopPropagation() {}, currentTarget: dot });
