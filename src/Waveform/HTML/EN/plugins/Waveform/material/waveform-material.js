@@ -343,7 +343,6 @@
         row(T.height, HEIGHTS, T.heights, barheight(), HEIGHT_KEY);
         card.appendChild(text);
         var actions = node("div", "v-card__actions");
-        actions.appendChild(node("div", "spacer"));
         var reset = node("button", "v-btn v-btn--flat " + menuTheme);
         reset.type = "button";
         reset.title = T.resetTip;
@@ -357,6 +356,15 @@
             renderMenu();
         });
         actions.appendChild(reset);
+        actions.appendChild(node("div", "spacer"));
+        var close = node("button", "v-btn v-btn--flat " + menuTheme);
+        close.type = "button";
+        close.appendChild(node("div", "v-btn__content", T.chain.close));
+        close.addEventListener("click", function (e) {
+            e.stopPropagation();
+            closeMenu();
+        });
+        actions.appendChild(close);
         card.appendChild(actions);
         dlg.appendChild(card);
         content.appendChild(dlg);
@@ -1767,6 +1775,10 @@
             });
         }
         card.appendChild(text);
+        var actions = node("div", "v-card__actions");
+        actions.appendChild(node("div", "spacer"));
+        actions.appendChild(button(C.close, closeChain));
+        card.appendChild(actions);
         dlg.appendChild(card);
         content.appendChild(dlg);
     }
