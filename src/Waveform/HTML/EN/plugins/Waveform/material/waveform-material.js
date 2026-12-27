@@ -1729,7 +1729,7 @@
         if (+d.delay) {
             ops.push(C.delay + "\u00a0" + fmtNum(+d.delay, 1) + "\u00a0ms");
         }
-        return ops.length ? ops : null;
+        return ops.length ? ops.map(capital) : null;    // each after a bullet: a capital ("Balans +3,0 dB")
     }
 
     // what happens to the stream, in order: "decoded → Room EQ · ReplayGain → re-encoded (lossy)", "bit-perfect" when
