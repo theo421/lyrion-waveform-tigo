@@ -93,7 +93,7 @@
             rgModes: ["uit", "nummer", "album", "slim"], volumeModes: ["volume genegeerd", "volume in de brug", "volume op het apparaat"],
             blocks: { file: "Bestand", stream: "Naar de speler", toBridge: "Naar de brug", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
-            asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP-apparaat", airplayDevice: "AirPlay-apparaat",
+            asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
                 rg_double: ["ReplayGain wordt twee keer toegepast: door Lyrion én door SqueezeDSP.", "Zet bij deze speler Audio → Volumeaanpassing op ‘geen’; SqueezeDSP past het al toe."],
                 rg_off: ["ReplayGain staat uit, in Lyrion en in SqueezeDSP.", "Wil je gelijke luidheid tussen nummers, zet het dan aan in SqueezeDSP of bij de speler (Audio → Volumeaanpassing)."],
@@ -141,7 +141,7 @@
             rgModes: ["off", "track", "album", "smart"], volumeModes: ["volume ignored", "volume in the bridge", "volume on the device"],
             blocks: { file: "File", stream: "To the player", toBridge: "To the bridge", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
-            asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP device", airplayDevice: "AirPlay device",
+            asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
                 rg_double: ["ReplayGain is applied twice: by Lyrion and by SqueezeDSP.", "Set Audio → Volume adjustment of this player to ‘none’; SqueezeDSP already applies it."],
                 rg_off: ["ReplayGain is off, in Lyrion and in SqueezeDSP.", "For the same loudness between tracks, turn it on in SqueezeDSP or for the player (Audio → Volume adjustment)."],
