@@ -218,7 +218,7 @@ const flush = () => new Promise(r => setImmediate(r));
     '| scheidingslijn:', dlg.querySelectorAll('.wf-chain-divider').length);
   dlg.querySelectorAll('.wf-step').forEach(st => {
     const main = st.children[1];
-    console.log('  stap', st.className.replace('wf-step wf-st-', '['), ']', st.children[0].textContent.codePointAt(0).toString(16), main.children.map(x => x.className.includes('wf-alert') ? '⇒ ' + x.children[1].children.map(y => y.textContent).join(' | ') : x.textContent).join(' — ').slice(0, 140));
+    console.log('  stap', st.className.replace('wf-step wf-st-', '['), ']', st.children[0].textContent.codePointAt(0).toString(16), main.children.map(x => x.className.includes('wf-alert') ? '⇒ ' + x.children[1].children.map(y => y.textContent).join(' | ') : x.textContent || x.children.map(y => y.textContent).join('')).join(' — ').slice(0, 140));
   });
   const btns = dlg.querySelectorAll('.v-btn').map(b => b.children[0].textContent);
   console.log('knoppen:', btns.join(', '));

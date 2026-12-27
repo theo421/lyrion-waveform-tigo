@@ -80,6 +80,10 @@ function lmsCommand(p, cmd) {
 </script>
 <script src="../../src/Waveform/HTML/EN/plugins/Waveform/material/waveform-material.js"></script>
 <script>
+{ const z = /sep=([\d.]+)/.exec(location.hash), st = document.createElement("style");    // to compare: &sep=.3 (the dots' size in em), &still (no pulse)
+  st.textContent = (z ? ".wf-sep { width: " + z[1] + "em !important; height: " + z[1] + "em !important; }" : "") + (/still/.test(location.hash) ? ".wf-out-head::after { display: none !important; }" : "")
+    + (/old/.test(location.hash) ? ".wf-sep { display: inline !important; background: none !important; font-size: inherit !important; }" : "");    // &old: the plain "·"
+  document.head.appendChild(st); }
 setTimeout(() => {
   if (location.hash == "#material") { document.getElementById("mat").style.display = ""; document.getElementById("matov").style.display = ""; return; }
   if (/tip/.test(location.hash)) { const b = document.querySelector(".pbar"), r = b.getBoundingClientRect(); const x = r.left + r.width * (/edge/.test(location.hash) ? 0.97 : 0.62);

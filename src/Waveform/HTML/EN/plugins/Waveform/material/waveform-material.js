@@ -639,10 +639,16 @@
             // theme's color on the line (a step within the step: the icon is 36 px wide, then a gap of 16)
             ".wf-step-main .wf-set { font-style: italic; } .wf-step-main .wf-set + .wf-out-head { margin-top: -8px; }" +
             ".wf-out-head { position: relative; font-size: .85em; }" +
-            ".wf-lossy { color: #ffa726; }" +
-            ".wf-out-head::before { content: ''; position: absolute; left: -39px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%;" +
-            " background: var(--active-color, #2196f3); z-index: 1; }" +
-            ".wf-st-warn .wf-out-head::before { background: #ffa726; } .wf-st-error .wf-out-head::before { background: #ef5350; }" +
+            ".wf-lossy { color: #ffa726; } .wf-sep { display: inline-block; width: .22em; height: .22em; border-radius: 50%; background: currentColor; vertical-align: middle;" +
+            " overflow: hidden; text-indent: 1em; white-space: nowrap; } .wf-set .wf-sep { margin-left: .15em; }" +
+            // the dot, and a ring of the same color that grows and fades from it (not with reduced motion)
+            ".wf-out-head::before, .wf-out-head::after { content: ''; position: absolute; left: -39px; top: 50%; width: 10px; height: 10px; margin-top: -5px;" +
+            " border-radius: 50%; color: var(--active-color, #2196f3); background: currentColor; }" +
+            ".wf-out-head::before { z-index: 1; } .wf-out-head::after { animation: wf-pulse 2s ease-out infinite; }" +
+            "@keyframes wf-pulse { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.6); opacity: 0; } }" +
+            "@media (prefers-reduced-motion: reduce) { .wf-out-head::after { animation: none; display: none; } }" +
+            ".wf-st-warn .wf-out-head::before, .wf-st-warn .wf-out-head::after { color: #ffa726; }" +
+            " .wf-st-error .wf-out-head::before, .wf-st-error .wf-out-head::after { color: #ef5350; }" +
             ".wf-step-main .wf-heard { display: flex; align-items: flex-start; gap: 5px; margin: -10px 0 14px; font-size: var(--small-font-size, 12px); opacity: .7; }" +
             ".wf-step-main .wf-heard + .wf-heard { margin-top: -12px; }" +
             // what you hear stands apart from the chain: an empty line before it
@@ -1484,12 +1490,13 @@
         return e;
     }
 
-    // a text with "lossy" in orange (the color of a warning); "lossless" stays as it is
-    function lossText(tag, cls, text) {
+    // a text of the chain: "lossy" in orange (the color of a warning), "lossless" as it is, and the dots between the
+    // items a little larger (in Roboto the middle dot is very small; drawn as a circle, the "·" stays for copying)
+    function chainText(tag, cls, text) {
         var e = node(tag, cls);
-        ("" + text).split(/\b(lossless|lossy)\b/).forEach(function (t, i) {
+        ("" + text).split(/(\blossless\b|\blossy\b|\u00b7)/).forEach(function (t, i) {
             if (t) {
-                e.appendChild(node("span", i % 2 ? "wf-" + t : "", t));
+                e.appendChild(node("span", !(i % 2) ? "" : "\u00b7" == t ? "wf-sep" : "wf-" + t, t));
             }
         });
         return e;
@@ -1897,17 +1904,17 @@
                 }
                 main.appendChild(h);
                 var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
-                main.appendChild(node("p", "item-info-text" + (bk.set ? " wf-set" : ""), lines.map(capital).join(" \u00b7 ")));
+                main.appendChild(chainText("p", "item-info-text" + (bk.set ? " wf-set" : ""), lines.map(capital).join(" \u00b7 ")));
                 if (bk.out) {
                     main.appendChild(node("div", "item-info-header wf-out-head", C.output));
-                    main.appendChild(lossText("p", "item-info-text", bk.out.filter(function (x) { return x; }).map(capital).join(" \u00b7 ")));
+                    main.appendChild(chainText("p", "item-info-text", bk.out.filter(function (x) { return x; }).map(capital).join(" \u00b7 ")));
                 }
                 if (bk.heard) {
                     // first the package the device gets, then (the last line) what you hear
                     [[ICONS.gets, C.gets.replace("{name}", "player" == bk.key && bk.lines[0] ? bk.lines[0] : bk.title), bk.heard.gets], [ICONS.heard, C.heard, bk.heard.hear]].forEach(function (r) {
                         var hd = node("p", "wf-heard" + (r[0] == ICONS.heard ? " wf-hear" : ""));
                         hd.appendChild(node("span", "mfi wf-heard-icon", r[0]));
-                        hd.appendChild(lossText("span", "", r[1] + ": " + r[2]));
+                        hd.appendChild(chainText("span", "", r[1] + ": " + r[2]));
                         main.appendChild(hd);
                     });
                 }
