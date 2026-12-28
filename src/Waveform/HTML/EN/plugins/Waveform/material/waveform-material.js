@@ -93,6 +93,7 @@
             rgModes: ["uit", "nummer", "album", "slim"],
             blocks: { file: "Bestand", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
+            syncFrom: "instellingen van {name}", syncGroup: "gegroepeerd met {names}",
             asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
                 rg_double: ["ReplayGain wordt twee keer toegepast: door Lyrion én door SqueezeDSP.", "Zet bij deze speler Audio → Volumeaanpassing op ‘geen’; SqueezeDSP past het al toe."],
@@ -104,7 +105,7 @@
                 rate_down: ["De samplefrequentie gaat omlaag: {from} → {to}.", "De speler, de brug of een instelling (bitrate-beperking, SqueezeDSP) kan niet hoger."],
                 bits_down: ["De bitdiepte gaat omlaag: {from} → {to} bit.", ""],
                 max_rate: ["Deze speler kan maximaal {max}: {rate} wordt omgezet.", ""],
-                synced: ["De speler is gesynchroniseerd met andere spelers.", ""],
+                sync_slave: ["Gegroepeerd met {master}: de getoonde audiobewerkingen zijn van die speler.", ""],
                 airplay: ["AirPlay: alles gaat als 16 bit / 44,1 kHz naar het apparaat (Lyrion stuurt {bits} bit / {rate}).", "Zo werkt AirPlay. Via de UPnP-brug kan het hoger, als het apparaat dat ondersteunt."],
                 upnp_thru_rg: ["De UPnP-brug staat op ‘thru’: de ReplayGain van Lyrion wordt dan niet toegepast.", "Zet de brug op flac of pcm, of gebruik de ReplayGain van SqueezeDSP."],
                 upnp_16: ["De UPnP-brug kapt 24 bit af tot 16 bit (L24_format 2).", ""],
@@ -141,6 +142,7 @@
             rgModes: ["off", "track", "album", "smart"],
             blocks: { file: "File", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
+            syncFrom: "settings of {name}", syncGroup: "grouped with {names}",
             asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
                 rg_double: ["ReplayGain is applied twice: by Lyrion and by SqueezeDSP.", "Set Audio → Volume adjustment of this player to ‘none’; SqueezeDSP already applies it."],
@@ -152,7 +154,7 @@
                 rate_down: ["The sample rate goes down: {from} → {to}.", "The player, the bridge or a setting (bitrate limiting, SqueezeDSP) cannot go higher."],
                 bits_down: ["The bit depth goes down: {from} → {to} bit.", ""],
                 max_rate: ["This player can do at most {max}: {rate} is converted.", ""],
-                synced: ["The player is synchronised with other players.", ""],
+                sync_slave: ["Grouped with {master}: the audio processing shown is that player's.", ""],
                 airplay: ["AirPlay: everything goes to the device as 16 bit / 44.1 kHz (Lyrion sends {bits} bit / {rate}).", "That is how AirPlay works. The UPnP bridge can go higher, when the device supports it."],
                 upnp_thru_rg: ["The UPnP bridge is set to ‘thru’: Lyrion's ReplayGain is then not applied.", "Set the bridge to flac or pcm, or use SqueezeDSP's ReplayGain."],
                 upnp_16: ["The UPnP bridge truncates 24 bit to 16 bit (L24_format 2).", ""],
@@ -1592,9 +1594,12 @@
         var C = T.chain, f = c.file || {}, s = c.stream || {}, l = c.lms || {}, d = c.dsp || {}, p = c.player || {};
         var b = c.bridge, a = c.amp, through = "squeezedsp" == c.route, blocks = [];
         var rgNames = C.rgModes;
+        // in a sync group Lyrion makes one stream by the master: its rule, SqueezeDSP and ReplayGain (the volume is each player's own)
+        var sy = c.sync || null, from = sy && !+sy.is_master && sy.master ? C.syncFrom.replace("{name}", sy.master) : null;
+        var syncLine = sy && +sy.is_master ? C.syncGroup.replace("{names}", sy.others || "?") : null;    // (a player that plays along: its note says it)
         blocks.push({ key: "file", title: C.blocks.file, lines: f.format ? [fmtTech(f), fmtKbps(f.bitrate), undefined != f.dr ? "DR" + Math.round(f.dr) : null,
             f.remote ? C.stream : null] : [C.nothing] });
-        var lms = [C.rg + ": " + (rgNames[l.rg_mode] || rgNames[0])];
+        var lms = [C.rg + ": " + (rgNames[l.rg_mode] || rgNames[0]) + (from ? " (" + from + ")" : "")];
         if (undefined != l.rg_applied && null !== l.rg_applied && l.rg_mode) {
             lms.push(C.applied + " " + fmtGain(l.rg_applied));
         }
@@ -1603,7 +1608,7 @@
         }
         blocks.push({ key: "lms", title: "Lyrion", lines: lms, set: true });
         if (through) {
-            var dl = [+d.on ? C.dspOn : C.dspOff];
+            var dl = (from ? [from] : []).concat([+d.on ? C.dspOn : C.dspOff]);
             if (+d.on) {
                 dl.push(C.rg + ": " + (+d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
                 if (+d.preamp) {
@@ -1660,11 +1665,11 @@
             // amplifier's knob sets the volume and the signal stays bit-perfect)
             // (only a fixed output is shown; digital volume in a player is the usual case and harmless)
             var vol = "0" == "" + p.dvc ? C.volCtl + "\u00a0" + C.volFixed.replace("{amp}", (a && a.name) || C.ampWord) : null;
-            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, vol] });
+            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, vol, syncLine] });
         }
         if (b) {
             var devName = (a && a.name) || b.friendly_name || b.name || C.blocks.device;
-            var bo, bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null];
+            var bo, bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, syncLine];
             if ("airplay" == b.type) {
                 bo = { out: packTo(bridgeOut(c)) };
                 bl.push("1" == b.volume_mode ? C.volCtl + "\u00a0" + C.volInBridge : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : null);    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)

@@ -83,4 +83,12 @@ is $codes->({ file => {%flac}, stream => { %flac, bits_dsp => 24 }, lms => { rg_
 my ($sk) = grep { $_->{code} eq 'dsp_skipped' } @{ $C->can('assess')->({ file => { format => 'wav' }, stream => { format => 'pcm' }, lms => {}, route => 'native', dsp => { on => 1, rules => 1 } }) };
 is_deeply [ @{ $sk->{args} }{qw(from to)} ], [ 'wav', 'pcm' ], 'dsp_skipped: from and to';
 
+# a sync group: a player that plays along says so (what is shown is the master's); the master and a single player do not
+my $sy = sub { join ' ', map { $_->{code} } grep { $_->{code} =~ /^sync/ } @{ $C->can('assess')->({ lms => {}, @_ }) } };
+is $sy->(sync => { master => 'DENON-3312 [UPnP]', is_master => 0 }), 'sync_slave', 'sync: a player that plays along';
+my ($sw) = grep { $_->{code} eq 'sync_slave' } @{ $C->can('assess')->({ lms => {}, sync => { master => 'DENON-3312 [UPnP]', is_master => 0 } }) };
+is $sw->{args}{master}, 'DENON-3312 [UPnP]', 'sync: the master named';
+is $sy->(sync => { master => 'DENON-3312 [UPnP]', is_master => 1, others => 'Werkkamer' }), '', 'sync: the master, nothing';
+is $sy->(), '', 'sync: not synced, nothing';
+
 done_testing;

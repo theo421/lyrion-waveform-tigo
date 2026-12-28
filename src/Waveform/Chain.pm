@@ -125,7 +125,8 @@ sub assess {
 	if (($p->{max_rate} // 0) && ($f->{rate} // 0) > $p->{max_rate}) {
 		push @w, _w(info => 'max_rate', 'player', rate => $f->{rate}, max => $p->{max_rate});
 	}
-	push @w, _w(info => 'synced', 'player') if $p->{synced};
+	# in a sync group: what is shown (rule, SqueezeDSP, ReplayGain) is the master's
+	push @w, _w(info => 'sync_slave', 'player', master => $c->{sync}{master}) if $c->{sync} && !$c->{sync}{is_master};
 	# the bridge
 	if (($br->{type} // '') eq 'airplay') {
 		my $bits = $sbits || $f->{bits} || 16;
@@ -190,6 +191,11 @@ sub gather {
 	require Slim::Utils::Prefs;
 	my $sp = Slim::Utils::Prefs::preferences('server')->client($client);
 	my $id = $client->id;
+	# a sync group gets one stream, made by its master: Lyrion's rule, SqueezeDSP and ReplayGain are the master's
+	# (StreamingController and Song: getConvertCommand2 and fetchGainMode with the master); the volume stays the player's own
+	my $synced = eval { $client->isSynced } ? 1 : 0;
+	my $master = ($synced && eval { $client->master }) || $client;
+	my $mid = $master->id;
 	my %c = (player => {
 		name => $client->name, id => $id, model => $client->model,
 		model_name => (eval { $client->modelName } // undef),
@@ -197,9 +203,10 @@ sub gather {
 		formats => [ eval { $client->formats } ],
 		volume => (eval { $client->volume } // undef),
 		dvc => $sp->get('digitalVolumeControl'),
-		synced => (eval { $client->isSynced } ? 1 : 0),
+		synced => $synced,
 	});
-	$c{lms} = { rg_mode => $sp->get('replayGainMode') // 0 };
+	$c{sync} = { master => $master->name, is_master => $mid eq $id ? 1 : 0, others => join(', ', map { $_->name } eval { $client->syncedWith }) } if $synced;
+	$c{lms} = { rg_mode => Slim::Utils::Prefs::preferences('server')->client($master)->get('replayGainMode') // 0 };
 	if (my $song = $client->playingSong) {
 		my $t = $song->currentTrack;
 		if ($t) {
@@ -211,8 +218,8 @@ sub gather {
 				transcoded => ($song->can('transcoded') ? ($song->transcoded ? 1 : 0) : undef) };
 			$c{lms}{rg_applied} = $song->replayGain;
 			my $ct = \%Slim::Player::TranscodingHelper::commandTable;
-			my ($in, $lid) = ($t->content_type // '', lc $id);
-			my $cmd = $ct->{"$in-$out-*-$lid"} // $ct->{"$in-$out-*-$id"} // $ct->{"$in-$out-*-*"};
+			my ($in, $lid) = ($t->content_type // '', lc $mid);
+			my $cmd = $ct->{"$in-$out-*-$lid"} // $ct->{"$in-$out-*-$mid"} // $ct->{"$in-$out-*-*"};
 			$c{route} = !defined $cmd ? ($in eq $out ? 'native' : 'unknown') : $cmd eq '-' ? 'native'
 				: $cmd =~ /\[SqueezeDSP\]/ ? 'squeezedsp' : $cmd =~ /^\s*\[(\w+)\]/ ? $1 : 'other';
 			# Lyrion takes the source's bit depth for a converted stream; SqueezeDSP's rule says what it sends
@@ -233,12 +240,12 @@ sub gather {
 		}
 	}
 	# SqueezeDSP: <prefs>/SqueezeDSP/Settings/<mac with _>.settings.json
-	my $dspFile = File::Spec->catfile(Slim::Utils::Prefs::dir(), 'SqueezeDSP', 'Settings', join('_', split /:/, $id) . '.settings.json');
+	my $dspFile = File::Spec->catfile(Slim::Utils::Prefs::dir(), 'SqueezeDSP', 'Settings', join('_', split /:/, $mid) . '.settings.json');
 	if (-s $dspFile) {
 		my $d = dsp(_slurp($dspFile));
 		if ($d) {
 			# SqueezeDSP's rules for this player (none: it is not used for it, or the plugin is off)
-			my ($ct, $lid) = (\%Slim::Player::TranscodingHelper::commandTable, lc $id);
+			my ($ct, $lid) = (\%Slim::Player::TranscodingHelper::commandTable, lc $mid);
 			$d->{rules} = (grep { /-\Q$lid\E\z/i && ($ct->{$_} // '') =~ /\[SqueezeDSP\]/ } keys %$ct) ? 1 : 0;
 			$c{dsp} = $d;
 		}
