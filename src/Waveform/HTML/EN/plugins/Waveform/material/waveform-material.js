@@ -86,7 +86,7 @@
             title: "Signaalketen", close: "Sluiten", ok: "alles klopt", ignore: "Negeren", unignore: "Niet meer negeren", ignored: "genegeerd",
             ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", note: "opmerking", notes: "opmerkingen", asking: "bezig met vragen…",
             nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
-            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker", louder: { r: "rechts harder", l: "links harder" }, side: { r: "rechts", l: "links" },
+            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker", softer: { l: "links zachter", r: "rechts zachter" }, side: { r: "rechts", l: "links" },
             width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", decoded: "uitgepakt", repacked: "opnieuw verpakt (lossless)", reencoded: "opnieuw gecodeerd en verpakt (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "niets toegepast", gets: "{name} krijgt", to: "naar", flowInto: "tot één doorlopende stream", output: "Bewerkingen",
             max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
             volCtl: "Lyrion-volume:", volInBridge: "digitaal in de brug", volIgnored: "genegeerd (regel op de {dev})", volFixed: "vaste uitgang (regel op de {amp})", ampWord: "versterker", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", measuring: "bitrate: wordt gemeten", lossless: "lossless", lossy: "lossy", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
@@ -103,7 +103,7 @@
                 rg_off: ["ReplayGain staat uit, in Lyrion en in SqueezeDSP.", "Wil je gelijke luidheid tussen nummers, zet het dan aan in SqueezeDSP of bij de speler (Audio → Volumeaanpassing)."],
                 dsp_bypass: ["De stream gaat door SqueezeDSP terwijl de DSP uit staat: hij wordt alleen omgezet.", "Zet de DSP aan, of haal de speler uit SqueezeDSP."],
                 dsp_skipped: ["Dit nummer gaat buiten SqueezeDSP om: Lyrion kiest zijn eigen regel {from} \u2192 {to}. Room EQ, filters en de ReplayGain van SqueezeDSP gelden dus niet.", "Zet in Lyrion bij Instellingen \u2192 Geavanceerd \u2192 Bestandstypen de regel {from} \u2192 {to} uit; dan neemt Lyrion die van SqueezeDSP (naar FLAC)."],
-                balance: ["De balans in SqueezeDSP staat op {bal}: het {side} kanaal is {abs} zachter.", "Als dat geen bewuste keuze is, zet de balans dan op 0."],
+                balance: ["Het {side} kanaal is {abs} zachter (balans in SqueezeDSP: {bal}).", "Als dat geen bewuste keuze is, zet de balans dan op 0."],
                 lossy: ["Een verliesvrij bestand ({from}) wordt als {to} verstuurd.", "Kijk bij de speler naar Bitrate-beperking (Audio) en naar de formaten van de brug."],
                 rate_down: ["De samplefrequentie gaat omlaag: {from} → {to}.", "De speler, de brug of een instelling (bitrate-beperking, SqueezeDSP) kan niet hoger."],
                 bits_down: ["De bitdiepte gaat omlaag: {from} → {to} bit.", ""],
@@ -138,7 +138,7 @@
             title: "Signal chain", close: "Close", ok: "all fits", ignore: "Ignore", unignore: "Stop ignoring", ignored: "ignored",
             ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", note: "note", notes: "notes", asking: "asking…",
             nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
-            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left", louder: { r: "right louder", l: "left louder" }, side: { r: "right", l: "left" },
+            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left", softer: { l: "left softer", r: "right softer" }, side: { r: "right", l: "left" },
             width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", decoded: "decoded", repacked: "repacked (lossless)", reencoded: "re\u2011encoded and packed (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "nothing applied", gets: "{name} gets", to: "to", flowInto: "into one continuous stream", output: "Processing",
             max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
             volCtl: "Lyrion volume:", volInBridge: "digital in the bridge", volIgnored: "ignored (set it on the {dev})", volFixed: "fixed output (set it on the {amp})", ampWord: "amplifier", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", measuring: "bitrate: being measured", lossless: "lossless", lossy: "lossy", unreachable: "not reachable", standby: "standby", input: "input",
@@ -155,7 +155,7 @@
                 rg_off: ["ReplayGain is off, in Lyrion and in SqueezeDSP.", "For the same loudness between tracks, turn it on in SqueezeDSP or for the player (Audio → Volume adjustment)."],
                 dsp_bypass: ["The stream goes through SqueezeDSP while the DSP is off: it is only converted.", "Turn the DSP on, or take the player out of SqueezeDSP."],
                 dsp_skipped: ["This track goes past SqueezeDSP: Lyrion takes its own rule {from} \u2192 {to}. Room EQ, filters and SqueezeDSP's ReplayGain do not apply.", "In Lyrion, turn off the rule {from} \u2192 {to} under Settings \u2192 Advanced \u2192 File Types; then Lyrion takes SqueezeDSP's (to FLAC)."],
-                balance: ["The balance in SqueezeDSP is {bal}: the {side} channel is {abs} softer.", "If that is not a deliberate choice, set the balance to 0."],
+                balance: ["The {side} channel is {abs} softer (balance in SqueezeDSP: {bal}).", "If that is not a deliberate choice, set the balance to 0."],
                 lossy: ["A lossless file ({from}) is sent as {to}.", "Look at the player's Bitrate limiting (Audio) and at the formats of the bridge."],
                 rate_down: ["The sample rate goes down: {from} → {to}.", "The player, the bridge or a setting (bitrate limiting, SqueezeDSP) cannot go higher."],
                 bits_down: ["The bit depth goes down: {from} → {to} bit.", ""],
@@ -1638,7 +1638,7 @@
                     dl.push("Loudness");
                 }
                 if (+d.balance) {
-                    dl.push(C.balance + " (" + C.louder[+d.balance > 0 ? "r" : "l"] + ")");    // the engine: + makes the left channel softer
+                    dl.push(C.balance + " (" + C.softer[+d.balance > 0 ? "l" : "r"] + ")");    // the engine only lowers a channel: + the left one
                 }
                 if (+d.width) {
                     dl.push(C.width);
