@@ -86,7 +86,7 @@
             title: "Signaalketen", close: "Sluiten", ok: "alles klopt", ignore: "Negeren", unignore: "Niet meer negeren", ignored: "genegeerd",
             ignoreTip: "Deze melding negeren voor deze speler: ze blijft hier als herinnering staan, maar telt niet meer mee in de formaatregel", warning: "waarschuwing", warnings: "waarschuwingen", note: "opmerking", notes: "opmerkingen", asking: "bezig met vragen…",
             nothing: "niets speelt", stream: "stream", rg: "ReplayGain", applied: "toegepast", volume: "volume", muted: "gedempt",
-            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker",
+            on: "aan", off: "uit", dspOn: "DSP aan", dspOff: "DSP uit (alleen omzetten)", bands: "banden", balance: "balans", right: "rechter", left: "linker", louder: { r: "rechts harder", l: "links harder" }, side: { r: "rechts", l: "links" },
             width: "breedte", delay: "vertraging", native: "ongewijzigd doorgegeven", transcoded: "omgezet", unchanged: "niet omgezet", decoded: "uitgepakt", repacked: "opnieuw verpakt (lossless)", reencoded: "opnieuw gecodeerd en verpakt (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "niets toegepast", gets: "{name} krijgt", to: "naar", flowInto: "tot één doorlopende stream", output: "Bewerkingen",
             max: "max.", mode: "stand", gaplessNext: "gapless: volgend nummer vooraf", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless uit",
             volCtl: "Lyrion-volume:", volInBridge: "digitaal in de brug", volIgnored: "genegeerd (regel op de {dev})", volFixed: "vaste uitgang (regel op de {amp})", ampWord: "versterker", guess: "schatting", measured: "gemeten", dspBits: "via SqueezeDSP", heard: "Je hoort", measuring: "bitrate: wordt gemeten", lossless: "lossless", lossy: "lossy", unreachable: "niet bereikbaar", standby: "standby", input: "ingang",
@@ -138,7 +138,7 @@
             title: "Signal chain", close: "Close", ok: "all fits", ignore: "Ignore", unignore: "Stop ignoring", ignored: "ignored",
             ignoreTip: "Ignore this warning for this player: it stays here as a reminder, but no longer counts in the format line", warning: "warning", warnings: "warnings", note: "note", notes: "notes", asking: "asking…",
             nothing: "nothing plays", stream: "stream", rg: "ReplayGain", applied: "applied", volume: "volume", muted: "muted",
-            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left",
+            on: "on", off: "off", dspOn: "DSP on", dspOff: "DSP off (only converted)", bands: "bands", balance: "balance", right: "right", left: "left", louder: { r: "right louder", l: "left louder" }, side: { r: "right", l: "left" },
             width: "width", delay: "delay", native: "passed on unchanged", transcoded: "converted", unchanged: "not converted", decoded: "decoded", repacked: "repacked (lossless)", reencoded: "re\u2011encoded and packed (lossy)", asPcm: "PCM", bitPerfect: "bit\u2011perfect", nothingApplied: "nothing applied", gets: "{name} gets", to: "to", flowInto: "into one continuous stream", output: "Processing",
             max: "max.", mode: "mode", gaplessNext: "gapless: next track in advance", gaplessFlow: "gapless: flow mode", gaplessOff: "gapless off",
             volCtl: "Lyrion volume:", volInBridge: "digital in the bridge", volIgnored: "ignored (set it on the {dev})", volFixed: "fixed output (set it on the {amp})", ampWord: "amplifier", guess: "estimate", measured: "measured", dspBits: "via SqueezeDSP", heard: "You hear", measuring: "bitrate: being measured", lossless: "lossless", lossy: "lossy", unreachable: "not reachable", standby: "standby", input: "input",
@@ -640,7 +640,7 @@
             ".wf-step.wf-last::after { bottom: auto; height: var(--wf-tail, 0); }" +
             // ... at "you hear", with a dot as the steps' in its color (a ring when it is lossy)
             ".wf-step.wf-last::before { content: ''; position: absolute; left: 0; top: calc(15px + var(--wf-tail, 0px)); width: 12px; height: 12px; border-radius: 50%;" +
-            " box-sizing: border-box; background: currentColor; opacity: .7; }" +
+            " box-sizing: border-box; background: currentColor; }" +
             ".wf-step.wf-last.wf-hear-lossy::before { background: transparent; border: 3px solid currentColor; }" +
             ".wf-step-icon { flex: 0 0 12px; height: 12px; margin-top: 5px; position: relative; border-radius: 50%; box-sizing: border-box;" +
             " color: var(--active-color, #2196f3); background: currentColor; }" +
@@ -671,7 +671,8 @@
             // what you hear stands apart from the chain: three empty lines before it (a larger step than those in the chain; the
             // margins of the two lines collapse, so this is all of the space)
             ".wf-step-main .wf-heard + .wf-heard.wf-hear { margin-top: 60px; }" +
-            ".wf-step-main .wf-heard.wf-hear { font-size: inherit; } .wf-hear .wf-heard-icon { font-size: 1.3em; }" +
+            ".wf-step-main .wf-heard.wf-hear { font-size: inherit; opacity: 1; } .wf-hear .wf-heard-icon { font-size: 1.3em; }" +
+            ".wf-hear-ops { font-size: var(--small-font-size, 12px); opacity: .7; margin-top: 2px; }" +
             ".wf-heard-icon { font-size: 15px; }" +
             ".wf-step-status { font-size: 18px; }" +
             ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
@@ -1591,9 +1592,9 @@
                 if ((undefined === v || null === v) && !("bal" == k || "side" == k || "abs" == k)) {
                     return "?";
                 }
-                if ("bal" == k || "side" == k || "abs" == k) {    // SqueezeDSP: + lowers the right channel, - the left one (its help text)
+                if ("bal" == k || "side" == k || "abs" == k) {    // SqueezeDSP's engine: + lowers the left channel, - the right one (its help text says it the other way round; tested on hal 29 Dec 2026)
                     var b = +a.balance || 0;
-                    return "bal" == k ? fmtGain(b) : "abs" == k ? fmtGain(Math.abs(b)).replace(/^\+/, "") : b > 0 ? T.chain.right : T.chain.left;
+                    return "bal" == k ? fmtGain(b) : "abs" == k ? fmtGain(Math.abs(b)).replace(/^\+/, "") : b > 0 ? T.chain.left : T.chain.right;
                 }
                 if ("from" == k || "to" == k) {
                     return /^\d+$/.test("" + v) ? (+v >= 1000 ? fmtRate(v) : v) : fmtFormat(v);
@@ -1625,28 +1626,28 @@
             if (+d.on) {
                 dl.push(C.rg + ": " + (+d.rg ? C.on + " (" + (rgNames[d.rg_mode] || "?") + ")" : C.off));
                 if (+d.preamp) {
-                    dl.push("Preamp\u00a0" + fmtGain(+d.preamp));
+                    dl.push("Preamp");
                 }
                 if (d.fir) {
-                    dl.push((+d.roomeq ? "Room EQ" : "FIR " + d.fir) + (100 != d.fir_strength ? " " + d.fir_strength + "%" : ""));
+                    dl.push(+d.roomeq ? "Room EQ" : "FIR " + d.fir);
                 }
                 if (+d.peq) {
-                    dl.push("PEQ " + +d.peq + " " + C.bands);
+                    dl.push("PEQ");
                 }
                 if (+d.loudness) {
                     dl.push("Loudness");
                 }
                 if (+d.balance) {
-                    dl.push(C.balance + "\u00a0" + fmtGain(+d.balance));
+                    dl.push(C.balance + " (" + C.louder[+d.balance > 0 ? "r" : "l"] + ")");    // the engine: + makes the left channel softer
                 }
                 if (+d.width) {
-                    dl.push(C.width + "\u00a0" + +d.width);
+                    dl.push(C.width);
                 }
                 if (d.crossfeed) {
-                    dl.push("Crossfeed " + d.crossfeed);
+                    dl.push("Crossfeed");
                 }
                 if (+d.delay) {
-                    dl.push(C.delay + "\u00a0" + fmtNum(+d.delay, 1) + " ms");
+                    dl.push(C.delay);
                 }
             }
             blocks.push({ key: "dsp", title: "SqueezeDSP", lines: dl, set: true });
@@ -1774,10 +1775,10 @@
     function dspOps(d, withValues) {
         var C = T.chain, ops = [];
         if (d.fir) {
-            ops.push(+d.roomeq ? "Room EQ" : "FIR");
+            ops.push((+d.roomeq ? "Room EQ" : "FIR") + (withValues && 100 != d.fir_strength ? "\u00a0" + d.fir_strength + "%" : ""));
         }
         if (+d.peq) {
-            ops.push("PEQ");
+            ops.push("PEQ" + (withValues ? "\u00a0" + +d.peq + "\u00a0" + C.bands : ""));
         }
         if (+d.rg) {
             var g = withValues && undefined != d.rg_applied && null !== d.rg_applied;
@@ -1787,19 +1788,19 @@
             ops.push("Loudness" + (withValues && d.loudness_level ? "\u00a0" + fmtNum(+d.loudness_level, +d.loudness_level % 1 ? 1 : 0) + "\u00a0dB" : ""));
         }
         if (+d.preamp) {
-            ops.push("Preamp\u00a0" + fmtGain(+d.preamp));
+            ops.push("Preamp" + (withValues ? "\u00a0" + fmtGain(+d.preamp) : ""));
         }
-        if (+d.balance) {
-            ops.push(C.balance + "\u00a0" + fmtGain(+d.balance));
+        if (+d.balance) {    // the engine only lowers a channel: + the left one, - the right one
+            ops.push(C.balance + (withValues ? " " + C.side[+d.balance > 0 ? "l" : "r"] + "\u00a0" + fmtGain(-Math.abs(+d.balance)) : ""));
         }
         if (+d.width) {
-            ops.push(C.width + "\u00a0" + +d.width);
+            ops.push(C.width + (withValues ? "\u00a0" + +d.width : ""));
         }
         if (d.crossfeed) {
-            ops.push("Crossfeed");
+            ops.push("Crossfeed" + (withValues ? " " + d.crossfeed : ""));
         }
         if (+d.delay) {
-            ops.push(C.delay + "\u00a0" + fmtNum(+d.delay, 1) + "\u00a0ms");
+            ops.push(C.delay + (withValues ? "\u00a0" + fmtNum(+d.delay, 1) + "\u00a0ms" : ""));
         }
         return ops.length ? ops.map(capital) : null;    // each after a bullet: a capital ("Balans +3,0 dB")
     }
@@ -1922,12 +1923,10 @@
         if (a && a.ok && !a.error && !a.pending && "STANDBY" != a.power && undefined != a.volume_db && null !== a.volume_db) {
             ops.push(C.volume.toLowerCase() + "\u00a0" + fmtGain(a.volume_db) + " (" + (a.name || C.ampWord) + ")");    // the receiver's own, at the end
         }
-        if (ops.length) {
-            hear += " \u00b7 " + ops.join(" \u00b7 ");
-        }
+
         // the package it arrives in (only its form: the content is above)
         var pcm = /^(pcm|wav|aif)$/.test(o.format) && o.rate && o.bits ? fmtKbps(o.rate * o.bits * 2) : null;
-        return { hear: hear, gets: fmtTech(o) + (pcm ? " \u00b7 " + pcm : ""), lossy: lossy.length > 0 };
+        return { hear: hear, ops: ops, gets: fmtTech(o) + (pcm ? " \u00b7 " + pcm : ""), lossy: lossy.length > 0 };
     }
 
     function renderChain() {
@@ -2012,7 +2011,13 @@
                     [[ICONS.gets, C.gets.replace("{name}", "player" == bk.key && bk.lines[0] ? bk.lines[0] : bk.title), bk.heard.gets], [ICONS.heard, C.heard, bk.heard.hear]].forEach(function (r) {
                         var hd = node("p", "wf-heard" + (r[0] == ICONS.heard ? " wf-hear" : bk.linkGets ? " wf-link-to" : ""));
                         hd.appendChild(node("span", "mfi wf-heard-icon", r[0]));
-                        hd.appendChild(chainText("span", "", r[1] + ": " + r[2]));
+                        var tx = chainText("span", "", r[1] + ": " + r[2]);
+                        if (r[0] == ICONS.heard && bk.heard.ops.length) {
+                            tx = node("div", "");
+                            tx.appendChild(chainText("div", "", r[1] + ": " + r[2]));
+                            tx.appendChild(chainText("div", "wf-hear-ops", bk.heard.ops.join(" \u00b7 ")));
+                        }
+                        hd.appendChild(tx);
                         main.appendChild(hd);
                     });
                 }
@@ -2042,8 +2047,8 @@
         text.style.position = "relative";
         setTimeout(function () {
             // the line of the last step ends at "you hear", with a dot
-            var last = text.querySelector(".wf-last"), hr = last && last.querySelector(".wf-hear");
-            if (hr) {
+            var last = text.querySelector(".wf-last"), hr = last && last.querySelector(".wf-hear .wf-heard-icon");
+            if (hr) {    // (at its first line: the headphones)
                 last.style.setProperty("--wf-tail", Math.max(0, hr.offsetTop + hr.offsetHeight / 2 - 21) + "px");
             }
             var a = text.querySelector(".wf-link-from"), zs = text.querySelectorAll(".wf-link-to"), z = zs[zs.length - 1];

@@ -23,11 +23,11 @@ html, body { margin:0; height:100%; }
 <script>
 const CHAIN = { player:{name:"DENON-3312 [UPnP]", id:"bb:bb:cd:24:65:26", model_name:"UPnPBridge", max_rate:96000, volume:20},
   file:{format:"alc", rate:44100, bits:16, bitrate:970000, dr:8}, lms:{rg_mode:0}, route:"squeezedsp",
-  dsp:{on:1, rg:1, rg_mode:3, preamp:0, balance:3, fir:"RoomEQ_bb.wav", roomeq:1, fir_strength:100, peq:0, loudness:0},
+  dsp:{on:1, rg:1, rg_mode:3, preamp:0, balance:-3, fir:"RoomEQ_bb.wav", roomeq:1, fir_strength:100, peq:0, loudness:0},
   stream:{format:"flc", rate:44100, bits:16, bits_dsp:24, bitrate:1342000, bitrate_measured:1342000, transcoded:1},
   bridge:{type:"upnp", friendly_name:"DENON:[AVR-3312]", mode:"flc,r:44100,s:24,flow", volume_on_play:"1"},
   amp:{ok:1, power:"ON", input:"NET/USB", volume_db:-46.5, mode:"PURE DIRECT", name:"Denon"},
-  warnings:[ {level:"warn", code:"balance", block:"dsp", args:{balance:3}, ignored: /active/.test(location.hash) ? 0 : 1} ] };
+  warnings:[ {level:"warn", code:"balance", block:"dsp", args:{balance:-3}, ignored: /active/.test(location.hash) ? 0 : 1} ] };
 // #airplay: the AirPlay bridge (ALAC); #native: a player without a bridge (no receiver)
 if (/airplay/.test(location.hash)) { CHAIN.bridge = { type:"airplay", friendly_name:"Denon AVR-3312", alac_encode:"1", volume_mode:"2" }; CHAIN.player.name = "DENON-AVR-3312"; }
 // #scen1..#scen6: situations for comparing the bitrates and "Je hoort" (no warnings)
