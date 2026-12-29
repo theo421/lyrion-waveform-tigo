@@ -91,4 +91,21 @@ is $sw->{args}{master}, 'DENON-3312 [UPnP]', 'sync: the master named';
 is $sy->(sync => { master => 'DENON-3312 [UPnP]', is_master => 1, others => 'Werkkamer' }), '', 'sync: the master, nothing';
 is $sy->(), '', 'sync: not synced, nothing';
 
+# Lyrion's default instead of ReplayGain data (as Slim::Player::ReplayGain::fetchGainMode)
+{
+	package T::Track; sub new { my ($c, %a) = @_; bless {%a}, $c } sub replay_gain { $_[0]{rg} } sub remote { $_[0]{remote} } sub url { 'x' } sub album { $_[0]{album} }
+	package T::Song; sub new { bless { t => $_[1] }, $_[0] } sub currentTrack { $_[0]{t} } sub currentTrackHandler { undef }
+	package Slim::Player::ReplayGain; sub trackAlbumMatch { $main::MATCH }
+}
+our $MATCH = 0;
+my $rgd = sub { my ($mode, %t) = @_; $C->can('_rgDefault')->(undef, T::Song->new(T::Track->new(%t)), $mode) };
+is $rgd->(3, remote => 1), 'remote', 'rg default: a stream without gain';
+is $rgd->(3, remote => 1, rg => -7.1), undef, 'rg default: a stream with its own gain';
+is $rgd->(0, remote => 1), undef, 'rg default: ReplayGain off';
+is $rgd->(1), 'local', 'rg default: track mode, no track gain';
+is $rgd->(2), undef, 'rg default: album mode never uses it';
+is $rgd->(3, album => T::Track->new(rg => -6)), 'local', 'rg default: smart, album gain but no album around it, no track gain';
+$MATCH = 1;
+is $rgd->(3, album => T::Track->new(rg => -6)), undef, 'rg default: smart, album gain used';
+
 done_testing;

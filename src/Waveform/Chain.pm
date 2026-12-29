@@ -184,6 +184,27 @@ sub _slurp {
 	return $t;
 }
 
+# _rgDefault($master, $song, $mode) -> 'remote' or 'local' when Lyrion applies its default instead of ReplayGain data
+# (Slim::Player::ReplayGain::fetchGainMode: "Default Adjustment for Remote Streams" for a stream without a gain of its
+# own, "... for Local Tracks" for a track without track gain, in track mode or smart mode without album gain); else undef
+sub _rgDefault {
+	my ($client, $song, $mode) = @_;
+	return undef unless $mode;
+	my $t = $song->currentTrack or return undef;
+	my $handler = eval { $song->currentTrackHandler };
+	return undef if $handler && $handler->can('trackGain');    # a plugin gives the gain
+	return undef unless $t->can('replay_gain');
+	return undef if eval { Slim::Music::Info::isVolatileURL($t->url) };
+	return defined $t->replay_gain ? undef : 'remote' if $t->remote;
+	return defined $t->replay_gain ? undef : 'local' if $mode == 1;
+	return undef if $mode == 2;
+	my $album = eval { $t->album };
+	return undef if !$album || !$album->can('replay_gain');
+	my $albumGain = defined $album->replay_gain
+		&& eval { Slim::Player::ReplayGain->trackAlbumMatch($client, -1) || Slim::Player::ReplayGain->trackAlbumMatch($client, 1) };
+	return $albumGain || defined $t->replay_gain ? undef : 'local';
+}
+
 # gather($client, amp => $status, dr => $dr, ignore => [codes], measured => { bps, secs }) -> the chain of the player (with its warnings; the
 # ignored kinds marked "ignored" and put last)
 sub gather {
@@ -217,6 +238,7 @@ sub gather {
 				bitrate => (eval { $song->streambitrate } // undef),
 				transcoded => ($song->can('transcoded') ? ($song->transcoded ? 1 : 0) : undef) };
 			$c{lms}{rg_applied} = $song->replayGain;
+			$c{lms}{rg_default} = _rgDefault($master, $song, $c{lms}{rg_mode});
 			my $ct = \%Slim::Player::TranscodingHelper::commandTable;
 			my ($in, $lid) = ($t->content_type // '', lc $mid);
 			my $cmd = $ct->{"$in-$out-*-$lid"} // $ct->{"$in-$out-*-$mid"} // $ct->{"$in-$out-*-*"};

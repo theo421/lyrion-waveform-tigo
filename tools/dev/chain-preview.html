@@ -64,6 +64,11 @@ if (/sync\b/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; CHAIN
 if (/syncm/.test(location.hash)) { CHAIN.dsp.balance = 0; CHAIN.player.synced = 1; CHAIN.sync = { master:"DENON-3312 [UPnP]", is_master:1, others:"Werkkamer" };
   CHAIN.file = {format:"flc", rate:44100, bits:16, bitrate:904000, dr:10}; CHAIN.stream = {format:"flc", rate:44100, bits:16, bits_dsp:24, bitrate_measured:1707000, transcoded:1};
   CHAIN.warnings = []; }
+// #radio: an MP3 radio stream to the Squeezebox Radio, not through SqueezeDSP, with Lyrion's default for streams (-5 dB)
+if (/radio/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; delete CHAIN.dsp; CHAIN.route = "native"; CHAIN.warnings = [];
+  CHAIN.player = { name:"Radio Keuken", id:"00:04:20:2a:00:01", model_name:"Squeezebox Radio", max_rate:48000, volume:26, dvc:1 };
+  CHAIN.file = { format:"mp3", rate:44100, bitrate:192000, remote:1 }; CHAIN.stream = { format:"mp3", rate:44100, bitrate:192000, transcoded:0 };
+  CHAIN.lms = { rg_mode:3, rg_applied:-5, rg_default:"remote" }; }
 if (/native/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; CHAIN.player = { name:"Woonkamer", model_name:"Squeezebox Touch", max_rate:96000, volume:40, dvc:1 }; }
 // a waveform like music (seeded, the same every time): quiet verses, louder choruses, drum hits, short breaks
 const N = 400, RMS = [], PEAK = [];

@@ -93,6 +93,9 @@
             rgModes: ["uit", "nummer", "album", "slim"],
             blocks: { file: "Bestand", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
+            digital: "digitaal",
+            passVol: "geeft het volume door aan de {dev}", fixedVol: "vaste uitgang: het volume regelt de {amp}",
+            rgDefault: { remote: "Aanpassing voor internetstreams", local: "Aanpassing voor lokale muziekbestanden" },
             syncFrom: "instellingen van {name}", syncGroup: "gegroepeerd met {names}",
             asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
@@ -142,6 +145,9 @@
             rgModes: ["off", "track", "album", "smart"],
             blocks: { file: "File", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
+            digital: "digital",
+            passVol: "passes the volume on to the {dev}", fixedVol: "fixed output: the {amp} sets the volume",
+            rgDefault: { remote: "Default Adjustment for Remote Streams", local: "Default Adjustment for Local Tracks" },
             syncFrom: "settings of {name}", syncGroup: "grouped with {names}",
             asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
@@ -639,7 +645,12 @@
             ".wf-step-main .item-info-text { margin-bottom: 14px; }" +
             // a step's settings in italics, what it does to the stream under a small header of its own, with a dot in the
             // theme's color on the line (a step within the step: the icon is 36 px wide, then a gap of 16)
-            ".wf-step-main .wf-set { font-style: italic; } .wf-step-main .wf-set + .wf-out-head { margin-top: -8px; }" +
+            ".wf-link { position: absolute; width: 2px; background: rgba(var(--highlight-rgb, 74,143,216), .4); pointer-events: none; }" +
+            ".wf-link::before, .wf-link::after { content: ''; position: absolute; left: -2px; width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--highlight-rgb, 74,143,216), .8); }" +
+            ".wf-link::before { top: -3px; } .wf-link::after { bottom: -3px; }" +
+            ".wf-step-main .wf-dim { opacity: .6; }" +
+            ".wf-step-main .wf-plain { margin-top: -10px; }" +
+            ".wf-step-main .wf-set { font-style: italic; } .wf-step-main .wf-set + .wf-out-head { margin-top: -8px; } .wf-step-main .item-info-text + .item-info-text.wf-set { margin-top: -10px; }" +
             ".wf-out-head { position: relative; font-size: .85em; }" +
             ".wf-lossy { color: #ffa726; } .wf-sep { display: inline-block; width: .22em; height: .22em; border-radius: 50%; background: currentColor; vertical-align: middle;" +
             " overflow: hidden; text-indent: 1em; white-space: nowrap; } .wf-set .wf-sep { margin-left: .15em; }" +
@@ -1599,14 +1610,10 @@
         var syncLine = sy && +sy.is_master ? C.syncGroup.replace("{names}", sy.others || "?") : null;    // (a player that plays along: its note says it)
         blocks.push({ key: "file", title: C.blocks.file, lines: f.format ? [fmtTech(f), fmtKbps(f.bitrate), undefined != f.dr ? "DR" + Math.round(f.dr) : null,
             f.remote ? C.stream : null] : [C.nothing] });
-        var lms = [C.rg + ": " + (rgNames[l.rg_mode] || rgNames[0]) + (from ? " (" + from + ")" : "")];
-        if (undefined != l.rg_applied && null !== l.rg_applied && l.rg_mode) {
-            lms.push(C.applied + " " + fmtGain(l.rg_applied));
-        }
-        if (undefined != p.volume && null !== p.volume) {
-            lms.push(C.volume + "\u00a0" + Math.abs(Math.round(p.volume)) + "%" + (p.volume < 0 ? " (" + C.muted + ")" : ""));
-        }
-        blocks.push({ key: "lms", title: "Lyrion", lines: lms, set: true });
+        // Lyrion's settings for the player: it only sends the ReplayGain value and the volume, the player (for Lyrion: the
+        // bridge) applies them to the decoded sound, after SqueezeDSP; a dashed line goes from them to that step
+        // (only the kinds of setting: the values are where they are applied)
+        blocks.push({ key: "lms", title: "Lyrion", lines: [C.rg + ": " + (rgNames[l.rg_mode] || rgNames[0]) + (from ? " (" + from + ")" : ""), C.volume], set: true, linkFrom: true });
         if (through) {
             var dl = (from ? [from] : []).concat([+d.on ? C.dspOn : C.dspOff]);
             if (+d.on) {
@@ -1657,29 +1664,42 @@
             // the stream is the output of the step that makes it: SqueezeDSP, or Lyrion (no step of its own)
             // (SqueezeDSP decodes every track and encodes it again, its rule mp3-mp3: lame --decode | SqueezeDSP --formatout=MP3,
             // also when Lyrion calls it not converted because the format stays the same)
-            blocks.filter(function (bk) { return bk.key == (through ? "dsp" : "lms"); })[0].out = [streamSteps(c, st), kb];
+            // passed on as it is (bit-perfect or not) is no processing: then it is the line of Lyrion's step, without "Processing"
+            var mk = blocks.filter(function (bk) { return bk.key == (through ? "dsp" : "lms"); })[0];
+            if (!through && !s.transcoded) {
+                // passed on as it is (the file's format): nothing to say, unless nothing changes it at all
+                mk.plain = lmsAfter(c).ops.length ? null : [C.bitPerfect];
+            } else {
+                mk.out = [streamSteps(c, st), kb];
+            }
         }
         if (!b) {
             // the volume: digital in the player, or (fixed output) on the amplifier
             // what Lyrion's volume slider does: scale the signal digitally in the player, or nothing (a fixed output: the
             // amplifier's knob sets the volume and the signal stays bit-perfect)
             // (only a fixed output is shown; digital volume in a player is the usual case and harmless)
-            var vol = "0" == "" + p.dvc ? C.volCtl + "\u00a0" + C.volFixed.replace("{amp}", (a && a.name) || C.ampWord) : null;
-            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, vol, syncLine] });
+            // the physical player (dimmed), then as processing what it applies of Lyrion's settings, with the values
+            var la = lmsAfter(c), fixed = "0" == "" + p.dvc ? C.fixedVol.replace("{amp}", (a && a.name) || C.ampWord) : null;
+            blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, fixed, syncLine],
+                dim: true, out: la.ops.length ? [la.ops.join(" \u00b7 ")] : null, linkTo: la.ops.length ? "out" : null });
         }
         if (b) {
             var devName = (a && a.name) || b.friendly_name || b.name || C.blocks.device;
             var bo, bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, syncLine];
             if ("airplay" == b.type) {
                 bo = { out: packTo(bridgeOut(c)) };
-                bl.push("1" == b.volume_mode ? C.volCtl + "\u00a0" + C.volInBridge : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : null);    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)
+                bl.push("1" == b.volume_mode ? null : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : C.passVol.replace("{dev}", devName));    // 1: digital in the bridge, a processing    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)
             } else {
                 bo = bridgeOut(c);
                 bo.out = bo.thru ? C.native : "auto" == ("" + (b.mode || "")).split(",")[0] ? C.modeAuto : packTo(bo, /\bflow\b/.test(b.mode || ""));
                 bl.push(/\bflow\b/.test(b.mode || "") ? C.gaplessFlow : "0" == b.accept_nexturi ? C.gaplessOff : C.gaplessNext,
-                    "-1" == b.volume_on_play ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : null);    // ignored (shown), or passed to the device's own volume (usual: not shown)
+                    "-1" == b.volume_on_play ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : C.passVol.replace("{dev}", devName));    // ignored (shown), or passed to the device's own volume (usual: not shown)
             }
-            blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, lines: bl, set: true, out: [bo.out] });
+            // what it applies of Lyrion's settings is processing, with the values, before its packing (the line from
+            // Lyrion comes to it; to the volume passed on to the device when it applies nothing); "thru": its warning
+            var bla = lmsAfter(c);
+            blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, lines: bl, set: true,
+                out: [bla.ops.length ? bla.ops.join(" \u00b7 ") + "\u00a0\u2192 " + bo.out : bo.out], linkTo: bla.ops.length ? "out" : "lines" });
             if (!a) {    // the device the bridge sends to (with a receiver set, its step says it)
                 blocks.push({ key: "device", title: C.blocks.device, lines: [b.friendly_name || b.name, "airplay" == b.type ? C.airplayDevice : C.upnpDevice] });
             }
@@ -1703,7 +1723,8 @@
             blocks.push({ key: "amp", title: a.name || C.blocks.amp, lines: al });
         }
         var level = {};
-        var blockOf = function (w) { return b && "player" == w.block ? "bridge" : "stream" == w.block ? (through ? "dsp" : "lms") : w.block; };
+        // (Lyrion's ReplayGain is shown at the player, or the bridge)
+        var blockOf = function (w) { return b && ("player" == w.block || "lms" == w.block) ? "bridge" : "lms" == w.block ? "player" : "stream" == w.block ? (through ? "dsp" : "lms") : w.block; };
         (c.warnings || []).filter(function (w) { return !w.ignored; }).forEach(function (w) {
             var rank = { error: 3, warn: 2, info: 1 }, cur = level[blockOf(w)];
             if (!cur || rank[w.level] > rank[cur]) {
@@ -1782,7 +1803,7 @@
     function streamSteps(c, st) {
         var C = T.chain, s = c.stream || {}, through = "squeezedsp" == c.route;
         if (!through && !s.transcoded) {
-            return C.bitPerfect + ": " + fmtPack(st);
+            return C.bitPerfect;
         }
         if (through) {
             var ops = +(c.dsp || {}).on ? dspOps(c.dsp) : null;    // off (bypass): its settings are not applied
@@ -1815,6 +1836,25 @@
         return o;
     }
 
+    // what changes the samples after Lyrion sent them, by Lyrion's settings: its ReplayGain (not 0 dB; not in a UPnP
+    // bridge that passes the stream on as it is), and a digital volume below 100% (in the player, or in an AirPlay bridge
+    // that scales the audio; a fixed output or a UPnP bridge leaves the volume to the amplifier or the device)
+    function lmsAfter(c) {
+        var C = T.chain, l = c.lms || {}, p = c.player || {}, b = c.bridge, ops = [], hear = [];
+        var rg = +l.rg_mode && undefined != l.rg_applied && null !== l.rg_applied && 0 != +l.rg_applied && !(b && "airplay" != b.type && bridgeOut(c).thru);
+        var vol = undefined != p.volume && null !== p.volume ? Math.abs(Math.round(+p.volume)) : 100;
+        var digital = vol < 100 && (b ? "airplay" == b.type && "1" == "" + b.volume_mode : "0" != "" + p.dvc);
+        if (rg) {
+            ops.push("ReplayGain\u00a0" + fmtGain(+l.rg_applied) + (C.rgDefault[l.rg_default] ? " (" + C.rgDefault[l.rg_default] + ")" : ""));
+            hear.push("ReplayGain (Lyrion)");
+        }
+        if (digital) {
+            ops.push(C.volume + "\u00a0" + vol + "% (" + C.digital + ")");
+            hear.push(C.volume + "\u00a0" + vol + "% (" + C.digital + ")");
+        }
+        return { ops: ops, hear: hear, rg: rg, digital: digital };
+    }
+
     // what the last step gets, by its weakest link (as Lyrion's maintainer put it: show what limits the quality):
     // the format, bits and rate of what arrives, the rate never above the file's, and every lossy step on the way
     // with its bitrate (an MP3 sent on as FLAC is still an MP3); "lossless" when there is none
@@ -1845,9 +1885,7 @@
               + " (" + C.lossless + (dsd ? ", DSD \u2192 PCM" : "") + ")";
         // what changes the sound on the way: SqueezeDSP's parts (when it is on), and Lyrion's own ReplayGain
         var ops = (through && +(c.dsp || {}).on ? dspOps(c.dsp) : null) || [];
-        if ((c.lms || {}).rg_mode && null != (c.lms || {}).rg_applied && 0 != +c.lms.rg_applied) {
-            ops.push("ReplayGain (Lyrion)");
-        }
+        ops = ops.concat(lmsAfter(c).hear);    // Lyrion's ReplayGain and a digital volume, in the player or the bridge
         if (ops.length) {
             hear += " \u00b7 " + ops.join(" \u00b7 ");
         }
@@ -1916,10 +1954,15 @@
                 }
                 main.appendChild(h);
                 var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
-                main.appendChild(chainText("p", "item-info-text" + (bk.set ? " wf-set" : ""), lines.map(capital).join(" \u00b7 ")));
+                if (lines.length) {
+                    main.appendChild(chainText("p", "item-info-text" + (bk.set ? " wf-set" : "") + (bk.dim ? " wf-dim" : "") + (bk.linkFrom ? " wf-link-from" : "") + ("lines" == bk.linkTo ? " wf-link-to" : ""), lines.map(capital).join(" \u00b7 ")));
+                }
+                if (bk.plain) {
+                    main.appendChild(chainText("p", "item-info-text wf-plain", bk.plain.map(capital).join(" \u00b7 ")));
+                }
                 if (bk.out) {
                     main.appendChild(node("div", "item-info-header wf-out-head", C.output));
-                    main.appendChild(chainText("p", "item-info-text", bk.out.filter(function (x) { return x; }).map(capital).join(" \u00b7 ")));
+                    main.appendChild(chainText("p", "item-info-text" + ("out" == bk.linkTo ? " wf-link-to" : ""), bk.out.filter(function (x) { return x; }).map(capital).join(" \u00b7 ")));
                 }
                 if (bk.heard) {
                     // first the package the device gets, then (the last line) what you hear
@@ -1952,6 +1995,21 @@
             });
         }
         card.appendChild(text);
+        // a line from Lyrion's settings to the step that applies them, with a dot at both ends (drawn when laid out)
+        text.style.position = "relative";
+        setTimeout(function () {
+            var a = text.querySelector(".wf-link-from"), z = text.querySelector(".wf-link-to");
+            if (!a || !z) {
+                return;
+            }
+            var tr = text.getBoundingClientRect(), ar = a.getBoundingClientRect(), zr = z.getBoundingClientRect();
+            var top = ar.top - tr.top + text.scrollTop + 10, bottom = zr.top - tr.top + text.scrollTop + 10;
+            var ln = node("div", "wf-link");
+            ln.style.left = (ar.left - tr.left - 14) + "px";
+            ln.style.top = top + "px";
+            ln.style.height = Math.max(0, bottom - top) + "px";
+            text.appendChild(ln);
+        }, 0);
         var actions = node("div", "v-card__actions");
         actions.appendChild(node("div", "spacer"));
         actions.appendChild(button(C.close, closeChain));
