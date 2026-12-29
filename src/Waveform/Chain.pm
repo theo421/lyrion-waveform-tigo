@@ -53,6 +53,7 @@ sub dsp {
 		rg        => _on($rg->{enabled}),
 		rg_mode   => _num($rg->{mode}) // 3,
 		rg_fixed  => _num($rg->{fixed_gain}),
+		rg_spotify => _num($rg->{spotify_gain}),
 		output    => defined $c->{OutputFormat} && !ref $c->{OutputFormat} ? $c->{OutputFormat} : undef,
 	};
 }
@@ -205,6 +206,146 @@ sub _rgDefault {
 	return $albumGain || defined $t->replay_gain ? undef : 'local';
 }
 
+# ---- the ReplayGain SqueezeDSP's engine applied: as it starts a track for a player it writes the track's URL (Lyrion's
+# $URL$, the song's streamUrl) and its gain into <prefs>/SqueezeDSP/Temp/previous_track_<id>.gob (foxLyrionDSP,
+# SavePreviousTrack). The next track overwrites it, often while this one still plays (the stream runs ahead), so what
+# is read is kept per player: at every stream Lyrion opens (Plugin.pm) and when the chain is asked
+my %ENGINE;    # player id => [ [url, gain], ... ], the last few, the newest last
+
+# Go's encoding/gob: an unsigned number in one byte (below 128), or the negated count of bytes and those bytes
+sub _guint {
+	my ($b, $p) = @_;
+	return undef if $$p >= length $$b;
+	my $c = ord substr $$b, $$p++, 1;
+	return $c if $c < 128;
+	my $n = 256 - $c;
+	return undef if $n > 8 || $$p + $n > length $$b;
+	my $v = unpack 'Q>', ("\0" x (8 - $n)) . substr($$b, $$p, $n);
+	$$p += $n;
+	return $v;
+}
+
+sub _gint { my $u = _guint(@_); return undef unless defined $u; return $u & 1 ? -($u >> 1) - 1 : $u >> 1 }
+
+# prevTrack($bytes) -> (url, gain) from the engine's file (gob of { TrackURL string; TrackGain float64 }): messages of
+# a length, a type id and the content; the type's own (a negative id) is passed over; in the value each field is the
+# step to its number (from -1) and its value; a field with its zero value is left out (0 dB, or no URL)
+sub prevTrack {
+	my ($bytes) = @_;
+	return () unless defined $bytes;
+	my $pos = 0;
+	while ($pos < length $bytes) {
+		my $len = _guint(\$bytes, \$pos);
+		return () if !defined $len || $pos + $len > length $bytes;
+		my $end = $pos + $len;
+		my $id = _gint(\$bytes, \$pos);
+		return () unless defined $id;
+		if ($id > 0) {
+			my ($f, $url, $gain) = (-1, '', 0);
+			while ($pos < $end) {
+				my $d = _guint(\$bytes, \$pos);
+				return () unless defined $d;
+				last if !$d;
+				$f += $d;
+				if ($f == 0) {
+					my $n = _guint(\$bytes, \$pos);
+					return () if !defined $n || $pos + $n > $end;
+					$url = substr $bytes, $pos, $n;
+					$pos += $n;
+				} elsif ($f == 1) {
+					my $u = _guint(\$bytes, \$pos);
+					return () unless defined $u;
+					$gain = unpack 'd>', pack 'Q<', $u;    # the float's bytes in reverse order
+				} else {
+					return ();    # not this struct
+				}
+			}
+			return length $url ? ($url, $gain) : ();
+		}
+		$pos = $end;
+	}
+	return ();
+}
+
+# engineSeen($id): reads the engine's file of this player and keeps what is in it
+sub engineSeen {
+	my ($id) = @_;
+	(my $c = $id) =~ tr/:.-/___/;    # Lyrion's $CLIENTID$ (":" and "." to "-"), and the engine's file name ("-" and ":" to "_")
+	my $file = File::Spec->catfile(Slim::Utils::Prefs::dir(), 'SqueezeDSP', 'Temp', "previous_track_$c.gob");
+	return unless -s $file;
+	my ($url, $gain) = prevTrack(_slurp($file));
+	return unless defined $url;
+	my $seen = $ENGINE{ lc $id } ||= [];
+	@$seen = grep { $_->[0] ne $url } @$seen;
+	push @$seen, [ $url, $gain ];
+	shift @$seen while @$seen > 8;
+	return;
+}
+
+# engineGain($id, @urls) -> the gain the engine applied to the track with one of these URLs, or undef (not seen)
+sub engineGain {
+	my ($id, @urls) = @_;
+	for my $e (reverse @{ $ENGINE{ lc $id } || [] }) {
+		return $e->[1] if grep { defined $_ && $_ eq $e->[0] } @urls;
+	}
+	return undef;
+}
+
+# dspGain($dsp, $cur, $prev, $next, $albumMatch) -> (dB, from): the ReplayGain SqueezeDSP's engine applies (foxLyrionDSP,
+# LyrionDSPProcessAudio: ResolveReplayGain), from the data of its own squeezedsp.trackgain for the playing track and its
+# neighbours in the playlist (the engine keeps the previous track's album gain itself: near enough the same); from is
+# track, album, fixed (no data: its fixed gain) or spotify (its own gain for Spotify)
+sub dspGain {
+	my ($d, $cur, $prev, $next, $match) = @_;
+	return ($d->{rg_spotify} // -4, 'spotify') if ($cur->{url} // '') =~ m{^spotify://};
+	my ($tg, $ag, $fixed) = ($cur->{track_gain}, $cur->{album_gain}, [ $d->{rg_fixed} // -6, 'fixed' ]);
+	my $track = defined $tg ? [ $tg, 'track' ] : $fixed;
+	my $mode = $d->{rg_mode} || 3;    # 0: smart, as the engine
+	# the album by its id (a stream without album gain): the engine then gives the whole album its fixed gain
+	my $idMatch = length($cur->{album_id} // '') && grep { ($_->{album_id} // '') eq $cur->{album_id} } $prev, $next;
+	my $r = $mode == 1 ? $track
+		: $mode == 2 ? (defined $ag && $match ? [ $ag, 'album' ] : $idMatch ? $fixed : $track)
+		: defined $ag ? ((grep { defined $_->{album_gain} && $_->{album_gain} == $ag } $prev, $next) ? [ $ag, 'album' ] : $track)
+		: $idMatch ? $fixed : $track;
+	return @$r;
+}
+
+# _dspGainOf($client, $song, $dsp) -> (dB, from): what the engine applied (its file), named by what dspGain makes of
+# SqueezeDSP's data for the track ("album" when it is the album gain, ...); () when the engine's file has not shown it
+sub _dspGainOf {
+	my ($client, $song, $d) = @_;
+	my $t = $song->currentTrack or return ();
+	engineSeen($client->id);
+	my $exact = engineGain($client->id, eval { $song->streamUrl }, $t->url);
+	return () unless defined $exact;
+	return ($exact) unless defined &Plugins::SqueezeDSP::Utils::_getTrackGainDataFromTrack;
+	my $data = sub { my $t = shift or return {}; return eval { Plugins::SqueezeDSP::Utils::_getTrackGainDataFromTrack($client, $t, $t->url) } || {} };
+	my $idx = eval { $song->index };
+	my $near = sub {
+		my $i = shift;
+		return undef unless defined $i && $i >= 0;
+		my $u = eval { Slim::Player::Playlist::track($client, $i) } or return undef;
+		return ref $u ? $u : eval { Slim::Schema->objectForUrl({ url => $u, create => 1, readTags => 1 }) };
+	};
+	my $match = eval { Slim::Player::ReplayGain->trackAlbumMatch($client, -1) || Slim::Player::ReplayGain->trackAlbumMatch($client, 1) } ? 1 : 0;
+	my $cur = $data->($t);
+	my ($calc, $from) = dspGain($d, $cur, $data->($near->(defined $idx ? $idx - 1 : undef)), $data->($near->(defined $idx ? $idx + 1 : undef)), $match);
+	return ($exact, gainFrom($exact, $calc, $from, $cur, $d));
+}
+
+# gainFrom($exact, $calc, $from, $data, $dsp) -> what the applied gain is: as worked out when it is that, else the value
+# it is equal to (album gain, track gain, the fixed gain, Spotify's), else undef
+sub gainFrom {
+	my ($exact, $calc, $from, $cur, $d) = @_;
+	my $eq = sub { defined $_[0] && abs($_[0] - $exact) < 0.005 };
+	return $from if $eq->($calc);
+	return 'album' if $eq->($cur->{album_gain});
+	return 'track' if $eq->($cur->{track_gain});
+	return 'fixed' if $eq->($d->{rg_fixed} // -6);
+	return 'spotify' if $eq->($d->{rg_spotify} // -4);
+	return undef;
+}
+
 # gather($client, amp => $status, dr => $dr, ignore => [codes], measured => { bps, secs }) -> the chain of the player (with its warnings; the
 # ignored kinds marked "ignored" and put last)
 sub gather {
@@ -270,6 +411,9 @@ sub gather {
 			my ($ct, $lid) = (\%Slim::Player::TranscodingHelper::commandTable, lc $mid);
 			$d->{rules} = (grep { /-\Q$lid\E\z/i && ($ct->{$_} // '') =~ /\[SqueezeDSP\]/ } keys %$ct) ? 1 : 0;
 			$c{dsp} = $d;
+			# what its ReplayGain applies to the playing track (the master's: it makes the stream)
+			my $song = $d->{on} && $d->{rg} ? $master->playingSong : undef;
+			@$d{qw(rg_applied rg_from)} = _dspGainOf($master, $song, $d) if $song;
 		}
 	}
 	# the bridges: the device with this player's MAC in upnpbridge.xml or raopbridge.xml (in the prefs folder)

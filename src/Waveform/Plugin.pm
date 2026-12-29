@@ -214,6 +214,7 @@ sub initPlugin {
 	Slim::Control::Request::addDispatch([ 'waveform', 'ready', '_url' ], [ 0, 0, 0, undef ]);
 
 	Slim::Control::Request::subscribe(\&_on_newsong, [ ['playlist'], ['newsong'] ]);
+	Slim::Control::Request::subscribe(\&_on_open,    [ ['playlist'], ['open'] ]);
 	Slim::Control::Request::subscribe(\&_on_rescan,  [ ['rescan'], ['done'] ]);
 
 	# Material Skin: the waveform in place of the progress bar (a block in <prefs>/material-skin/custom.js loads our script)
@@ -227,6 +228,7 @@ sub initPlugin {
 
 sub shutdownPlugin {
 	Slim::Control::Request::unsubscribe(\&_on_newsong);
+	Slim::Control::Request::unsubscribe(\&_on_open);
 	Slim::Control::Request::unsubscribe(\&_on_rescan);
 	$WORKER->stop if $WORKER;
 	Slim::Utils::Timers::killSpecific($_) for values %TIMERS;
@@ -746,6 +748,16 @@ sub _ready {
 # ---------------------------------------------------------------- events
 
 # a track starts: its waveform and the next track's go ahead of the scan
+# Lyrion opens a stream: SqueezeDSP's engine (when it plays for the player) writes the gain it applies within moments,
+# after asking Lyrion for the track's data; read a few times, before the next track overwrites it (Chain.pm)
+sub _on_open {
+	my ($request) = @_;
+	my $client = $request->client or return;
+	my $master = (eval { $client->isSynced } && eval { $client->master }) || $client;
+	my $id = $master->id;
+	_timer($_, sub { eval { Plugins::Waveform::Chain::engineSeen($id) } }) for 1, 3, 8;
+}
+
 sub _on_newsong {
 	my ($request) = @_;
 	my $client = $request->client or return;

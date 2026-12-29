@@ -69,6 +69,11 @@ if (/radio/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; delete
   CHAIN.player = { name:"Radio Keuken", id:"00:04:20:2a:00:01", model_name:"Squeezebox Radio", max_rate:48000, volume:26, dvc:1 };
   CHAIN.file = { format:"mp3", rate:44100, bitrate:192000, remote:1 }; CHAIN.stream = { format:"mp3", rate:44100, bitrate:192000, transcoded:0 };
   CHAIN.lms = { rg_mode:3, rg_applied:-5, rg_default:"remote" }; }
+// &lmsrg: Lyrion's ReplayGain instead of SqueezeDSP's (the bridge applies it); &twice: both on, with the warning Tigo gives then
+if (/lmsrg/.test(location.hash)) { CHAIN.lms = { rg_mode:3, rg_applied:-6.2 }; if (CHAIN.dsp) { CHAIN.dsp.rg = 0; delete CHAIN.dsp.rg_applied; } }
+if (/twice/.test(location.hash)) { CHAIN.lms = { rg_mode:3, rg_applied:-6.2 }; CHAIN.warnings = [ {level:"error", code:"rg_double", block:"lms", args:{}} ]; }
+// &loud: SqueezeDSP's Loudness on (Listening Level 65)
+if (/loud/.test(location.hash) && CHAIN.dsp) { CHAIN.dsp.loudness = 1; CHAIN.dsp.loudness_level = 65; }
 if (/native/.test(location.hash)) { delete CHAIN.bridge; delete CHAIN.amp; CHAIN.player = { name:"Woonkamer", model_name:"Squeezebox Touch", max_rate:96000, volume:40, dvc:1 }; }
 // a waveform like music (seeded, the same every time): quiet verses, louder choruses, drum hits, short breaks
 const N = 400, RMS = [], PEAK = [];
@@ -99,6 +104,11 @@ function lmsCommand(p, cmd) {
     + (/old/.test(location.hash) ? ".wf-sep { display: inline !important; background: none !important; font-size: inherit !important; }" : "")    // &old: the plain "·"
     // &orange: an orange theme (is a lossy step still to be told apart?); &stillshot: the pulse held, for a screenshot
     + (/orange/.test(location.hash) ? ":root { --primary-color:#ff9800 !important; --active-color:#ff9800 !important; --accent-color:#ff9800 !important; --highlight-rgb:255,152,0 !important; }" : "")
+    // &badge: a filled dot with a small badge where sound is lost (purple with an orange theme); &tag: a tag "lossy" after the header
+    + (/badge|tag/.test(location.hash) ? ".wf-step.wf-q-lossy .wf-step-icon, .wf-step.wf-last.wf-hear-lossy::before { background: currentColor !important; border: 0 !important; }" : "")
+    + (/badge/.test(location.hash) ? ".wf-step.wf-q-lossy .wf-step-icon, .wf-step.wf-last.wf-hear-lossy::before { box-shadow: 7px -6px 0 -3px " + (/orange/.test(location.hash) ? "#ab47bc" : "#ffa726") + "; }"
+      + ".wf-step.wf-last.wf-hear-lossy::before { opacity: 1 !important; background: rgba(var(--wf-text-rgb, 237,236,231), .7) !important; }" : "")
+    + (/tag/.test(location.hash) ? ".wf-step.wf-q-lossy .wf-step-head::after { content: 'lossy'; margin-left: 8px; padding: 0 6px; border-radius: 8px; font-size: 11px; line-height: 16px; color: inherit; background: rgba(128,128,128,.25); }" : "")
     + (/stillshot/.test(location.hash) ? ".wf-step-icon::after { animation: none !important; transform: scale(1.9); opacity: .25; }" : "");
   document.head.appendChild(st); }
 setTimeout(() => {
