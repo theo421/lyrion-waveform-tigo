@@ -94,8 +94,8 @@
             blocks: { file: "Bestand", player: "Speler", airplay: "AirPlay-brug", upnp: "UPnP-brug",
                 amp: "Versterker", device: "Apparaat" },
             digital: "digitaal",
-            passVol: "geeft het volume door aan de {dev}", fixedVol: "vaste uitgang: het volume regelt de {amp}",
-            rgDefault: { remote: "Aanpassing voor internetstreams", local: "Aanpassing voor lokale muziekbestanden" },
+            passVol: "geeft het volume door aan de {dev}", volTo: "volume {vol}% naar de {dev}", rgFrom: { track: "nummer", album: "album", fixed: "geen gegevens: vaste waarde" }, fixedVol: "vaste uitgang: het volume regelt de {amp}",
+            rgDefault: { remote: "voor internetstreams", local: "voor lokale muziekbestanden" },
             syncFrom: "instellingen van {name}", syncGroup: "gegroepeerd met {names}",
             asPlayer: "Lyrion-speler", modeAuto: "elk nummer naar FLAC, eigen resolutie", modeThru: "ongewijzigd doorgeven", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
@@ -146,8 +146,8 @@
             blocks: { file: "File", player: "Player", airplay: "AirPlay bridge", upnp: "UPnP bridge",
                 amp: "Receiver", device: "Device" },
             digital: "digital",
-            passVol: "passes the volume on to the {dev}", fixedVol: "fixed output: the {amp} sets the volume",
-            rgDefault: { remote: "Default Adjustment for Remote Streams", local: "Default Adjustment for Local Tracks" },
+            passVol: "passes the volume on to the {dev}", volTo: "volume {vol}% to the {dev}", rgFrom: { track: "track", album: "album", fixed: "no data: fixed gain" }, fixedVol: "fixed output: the {amp} sets the volume",
+            rgDefault: { remote: "for remote streams", local: "for local tracks" },
             syncFrom: "settings of {name}", syncGroup: "grouped with {names}",
             asPlayer: "Lyrion player", modeAuto: "each track to FLAC, own resolution", modeThru: "passed on unchanged", upnpDevice: "UPnP", airplayDevice: "AirPlay",
             warn: {
@@ -634,13 +634,20 @@
             "@media (max-width: 480px) { .wf-chip-long { display: none; } .wf-chip-short { display: inline; } .wf-chain-chip { padding: 0 10px; } }" +
             ".wf-step-head { display: flex; align-items: center; gap: 6px; }" +
             ".wf-chain-divider { margin: 0 0 16px; }" +
-            ".wf-step { position: relative; display: flex; gap: 16px; }" +
-            ".wf-step:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 42px; bottom: 4px; width: 2px;" +
+            ".wf-step { position: relative; display: flex; gap: 22px; }" +
+            ".wf-step:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 21px; bottom: 4px; width: 2px;" +
             " background: rgba(128,128,128,.3); }" +
-            ".wf-step-icon { flex: 0 0 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;" +
-            " font-family: 'Material Icons'; font-size: 20px; color: var(--active-color, #2196f3); background: rgba(var(--highlight-rgb, 33,150,243), .15); }" +
-            ".wf-step.wf-st-warn .wf-step-icon { color: #ffa726; background: rgba(255,167,38,.15); }" +
-            ".wf-step.wf-st-error .wf-step-icon { color: #ef5350; background: rgba(239,83,80,.15); }" +
+            ".wf-step.wf-last::after { bottom: auto; height: var(--wf-tail, 0); }" +
+            // ... at "you hear", with a dot as the steps' in its color (a ring when it is lossy)
+            ".wf-step.wf-last::before { content: ''; position: absolute; left: 0; top: calc(15px + var(--wf-tail, 0px)); width: 12px; height: 12px; border-radius: 50%;" +
+            " box-sizing: border-box; background: currentColor; opacity: .7; }" +
+            ".wf-step.wf-last.wf-hear-lossy::before { background: transparent; border: 3px solid currentColor; }" +
+            ".wf-step-icon { flex: 0 0 12px; height: 12px; margin-top: 5px; position: relative; border-radius: 50%; box-sizing: border-box;" +
+            " color: var(--active-color, #2196f3); background: currentColor; }" +
+            ".wf-step.wf-q-lossy .wf-step-icon { background: transparent; border: 3px solid currentColor; }" +
+            ".wf-step.wf-st-warn .wf-step-icon { color: #ffa726; } .wf-step.wf-st-error .wf-step-icon { color: #ef5350; }" +
+            ".wf-step.wf-ops .wf-step-icon::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; background: currentColor; animation: wf-pulse 2s ease-out infinite; }" +
+            ".wf-step.wf-q-lossy.wf-ops .wf-step-icon::after { inset: -3px; }" +
             ".wf-step-main { flex: 1; min-width: 0; padding-top: 1px; }" +
             ".wf-step-main .item-info-text { margin-bottom: 14px; }" +
             // a step's settings in italics, what it does to the stream under a small header of its own, with a dot in the
@@ -648,24 +655,22 @@
             ".wf-link { position: absolute; width: 2px; background: rgba(var(--highlight-rgb, 74,143,216), .4); pointer-events: none; }" +
             ".wf-link::before, .wf-link::after { content: ''; position: absolute; left: -2px; width: 6px; height: 6px; border-radius: 50%; background: rgba(var(--highlight-rgb, 74,143,216), .8); }" +
             ".wf-link::before { top: -3px; } .wf-link::after { bottom: -3px; }" +
-            ".wf-step-main .wf-dim { opacity: .6; }" +
+            ".wf-step-main .wf-dim { color: var(--active-color, #2196f3); opacity: .6; }" +
             ".wf-step-main .wf-plain { margin-top: -10px; }" +
             ".wf-step-main .wf-set { font-style: italic; } .wf-step-main .wf-set + .wf-out-head { margin-top: -8px; } .wf-step-main .item-info-text + .item-info-text.wf-set { margin-top: -10px; }" +
             ".wf-out-head { position: relative; font-size: .85em; }" +
             ".wf-lossy { color: #ffa726; } .wf-sep { display: inline-block; width: .22em; height: .22em; border-radius: 50%; background: currentColor; vertical-align: middle;" +
             " overflow: hidden; text-indent: 1em; white-space: nowrap; } .wf-set .wf-sep { margin-left: .15em; }" +
             // the dot, and a ring of the same color that grows and fades from it (not with reduced motion)
-            ".wf-out-head::before, .wf-out-head::after { content: ''; position: absolute; left: -39px; top: 50%; width: 10px; height: 10px; margin-top: -5px;" +
-            " border-radius: 50%; color: var(--active-color, #2196f3); background: currentColor; }" +
-            ".wf-out-head::before { z-index: 1; } .wf-out-head::after { animation: wf-pulse 2s ease-out infinite; }" +
+
             "@keyframes wf-pulse { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.6); opacity: 0; } }" +
-            "@media (prefers-reduced-motion: reduce) { .wf-out-head::after { animation: none; display: none; } }" +
-            ".wf-st-warn .wf-out-head::before, .wf-st-warn .wf-out-head::after { color: #ffa726; }" +
-            " .wf-st-error .wf-out-head::before, .wf-st-error .wf-out-head::after { color: #ef5350; }" +
+            "@media (prefers-reduced-motion: reduce) { .wf-step.wf-ops .wf-step-icon::after { animation: none; display: none; } }" +
             ".wf-step-main .wf-heard { display: flex; align-items: flex-start; gap: 5px; margin: -10px 0 14px; font-size: var(--small-font-size, 12px); opacity: .7; }" +
             ".wf-step-main .wf-heard + .wf-heard { margin-top: -12px; }" +
-            // what you hear stands apart from the chain: an empty line before it
-            ".wf-step-main .wf-heard + .wf-heard.wf-hear { margin-top: 6px; }" +
+            // what you hear stands apart from the chain: three empty lines before it (a larger step than those in the chain; the
+            // margins of the two lines collapse, so this is all of the space)
+            ".wf-step-main .wf-heard + .wf-heard.wf-hear { margin-top: 60px; }" +
+            ".wf-step-main .wf-heard.wf-hear { font-size: inherit; } .wf-hear .wf-heard-icon { font-size: 1.3em; }" +
             ".wf-heard-icon { font-size: 15px; }" +
             ".wf-step-status { font-size: 18px; }" +
             ".wf-st-warn .wf-step-status { color: #ffa726; } .wf-st-error .wf-step-status { color: #ef5350; } .wf-st-info .wf-step-status { opacity: .6; }" +
@@ -1685,20 +1690,21 @@
         }
         if (b) {
             var devName = (a && a.name) || b.friendly_name || b.name || C.blocks.device;
-            var bo, bl = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, syncLine];
+            var bp = [C.asPlayer + " \u2018" + p.name + "\u2019", p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, syncLine], bo, bl = [];
+            var vol = undefined != p.volume && null !== p.volume ? C.volTo.replace("{vol}", Math.abs(Math.round(+p.volume))).replace("{dev}", devName) : C.passVol.replace("{dev}", devName);
             if ("airplay" == b.type) {
                 bo = { out: packTo(bridgeOut(c)) };
-                bl.push("1" == b.volume_mode ? null : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : C.passVol.replace("{dev}", devName));    // 1: digital in the bridge, a processing    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)
+                bl.push("1" == b.volume_mode ? null : "0" == "" + b.volume_mode ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : vol);    // 1: digital in the bridge, a processing    // 0 ignored, 1 the bridge scales the audio (shown), 2 the device's volume (usual: not shown)
             } else {
                 bo = bridgeOut(c);
                 bo.out = bo.thru ? C.native : "auto" == ("" + (b.mode || "")).split(",")[0] ? C.modeAuto : packTo(bo, /\bflow\b/.test(b.mode || ""));
                 bl.push(/\bflow\b/.test(b.mode || "") ? C.gaplessFlow : "0" == b.accept_nexturi ? C.gaplessOff : C.gaplessNext,
-                    "-1" == b.volume_on_play ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : C.passVol.replace("{dev}", devName));    // ignored (shown), or passed to the device's own volume (usual: not shown)
+                    "-1" == b.volume_on_play ? C.volCtl + "\u00a0" + C.volIgnored.replace("{dev}", devName) : vol);    // ignored (shown), or passed to the device's own volume (usual: not shown)
             }
             // what it applies of Lyrion's settings is processing, with the values, before its packing (the line from
             // Lyrion comes to it; to the volume passed on to the device when it applies nothing); "thru": its warning
             var bla = lmsAfter(c);
-            blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, lines: bl, set: true,
+            blocks.push({ key: "bridge", title: "airplay" == b.type ? C.blocks.airplay : C.blocks.upnp, props: bp, lines: bl, set: true, lossy: "airplay" != b.type && !bo.thru && !!LOSSY[bo.format],
                 out: [bla.ops.length ? bla.ops.join(" \u00b7 ") + "\u00a0\u2192 " + bo.out : bo.out], linkTo: bla.ops.length ? "out" : "lines" });
             if (!a) {    // the device the bridge sends to (with a receiver set, its step says it)
                 blocks.push({ key: "device", title: C.blocks.device, lines: [b.friendly_name || b.name, "airplay" == b.type ? C.airplayDevice : C.upnpDevice] });
@@ -1732,6 +1738,7 @@
             }
         });
         blocks.forEach(function (bk) {
+            bk.lossy = bk.lossy || ("file" == bk.key ? !!LOSSY[f.format] : "lms" == bk.key ? !through && !!s.transcoded && !!LOSSY[s.format] : "dsp" == bk.key && !!LOSSY[s.format]);
             bk.level = level[bk.key] || "ok";
             bk.warnings = (c.warnings || []).filter(function (w) { return blockOf(w) == bk.key; });
             bk.icon = "bridge" == bk.key ? ICONS[b && "airplay" == b.type ? "airplay" : "upnp"] : "device" == bk.key ? ICONS.player : ICONS[bk.key];
@@ -1752,7 +1759,7 @@
     }
 
     // what SqueezeDSP does to the sound, by name (what is on in its settings), or null when nothing
-    function dspOps(d) {
+    function dspOps(d, withValues) {
         var C = T.chain, ops = [];
         if (d.fir) {
             ops.push(+d.roomeq ? "Room EQ" : "FIR");
@@ -1761,7 +1768,8 @@
             ops.push("PEQ");
         }
         if (+d.rg) {
-            ops.push("ReplayGain");
+            var g = withValues && undefined != d.rg_applied && null !== d.rg_applied;
+            ops.push("ReplayGain" + (g ? "\u00a0" + fmtGain(+d.rg_applied) + (C.rgFrom[d.rg_from] ? " (" + C.rgFrom[d.rg_from] + ")" : "") : ""));
         }
         if (+d.loudness) {
             ops.push("Loudness");
@@ -1806,7 +1814,7 @@
             return C.bitPerfect;
         }
         if (through) {
-            var ops = +(c.dsp || {}).on ? dspOps(c.dsp) : null;    // off (bypass): its settings are not applied
+            var ops = +(c.dsp || {}).on ? dspOps(c.dsp, true) : null;    // off (bypass): its settings are not applied
             return [ops ? ops.join(" \u00b7 ") : C.nothingApplied, packTo(st)].join("\u00a0\u2192 ");    // the arrow stays at the end of a line
         }
         var prog = c.route && !/^(native|unknown|other)$/.test(c.route) ? c.route : null;
@@ -1891,7 +1899,7 @@
         }
         // the package it arrives in (only its form: the content is above)
         var pcm = /^(pcm|wav|aif)$/.test(o.format) && o.rate && o.bits ? fmtKbps(o.rate * o.bits * 2) : null;
-        return { hear: hear, gets: fmtTech(o) + (pcm ? " \u00b7 " + pcm : "") };
+        return { hear: hear, gets: fmtTech(o) + (pcm ? " \u00b7 " + pcm : ""), lossy: lossy.length > 0 };
     }
 
     function renderChain() {
@@ -1945,14 +1953,18 @@
         // the steps: a header in the theme's color and the details, as "Bron" and "Getranscodeerd" in Material's box
         if (c) {
             chainBlocks(c).forEach(function (bk) {
-                var step = node("div", "wf-step wf-st-" + bk.level);
-                step.appendChild(node("div", "wf-step-icon mfi", bk.icon));
+                var step = node("div", "wf-step wf-st-" + bk.level + (bk.out ? " wf-ops" : "") + (bk.lossy ? " wf-q-lossy" : "") + (bk.heard ? " wf-last" + (bk.heard.lossy ? " wf-hear-lossy" : "") : ""));
+                step.appendChild(node("div", "wf-step-icon"));
                 var main = node("div", "wf-step-main");
                 var h = node("div", "item-info-header wf-step-head", bk.title);
                 if ("ok" != bk.level) {
                     h.appendChild(node("span", "mfi wf-step-status", ICONS[bk.level]));
                 }
                 main.appendChild(h);
+                var props = (bk.props || []).filter(function (x) { return x; });
+                if (props.length) {
+                    main.appendChild(chainText("p", "item-info-text wf-dim", props.map(capital).join(" \u00b7 ")));
+                }
                 var lines = bk.lines.filter(function (x) { return undefined !== x && null !== x && "" !== x; });
                 if (lines.length) {
                     main.appendChild(chainText("p", "item-info-text" + (bk.set ? " wf-set" : "") + (bk.dim ? " wf-dim" : "") + (bk.linkFrom ? " wf-link-from" : "") + ("lines" == bk.linkTo ? " wf-link-to" : ""), lines.map(capital).join(" \u00b7 ")));
@@ -1998,6 +2010,11 @@
         // a line from Lyrion's settings to the step that applies them, with a dot at both ends (drawn when laid out)
         text.style.position = "relative";
         setTimeout(function () {
+            // the line of the last step ends at "you hear", with a dot
+            var last = text.querySelector(".wf-last"), hr = last && last.querySelector(".wf-hear");
+            if (hr) {
+                last.style.setProperty("--wf-tail", Math.max(0, hr.offsetTop + hr.offsetHeight / 2 - 21) + "px");
+            }
             var a = text.querySelector(".wf-link-from"), z = text.querySelector(".wf-link-to");
             if (!a || !z) {
                 return;
@@ -2005,7 +2022,7 @@
             var tr = text.getBoundingClientRect(), ar = a.getBoundingClientRect(), zr = z.getBoundingClientRect();
             var top = ar.top - tr.top + text.scrollTop + 10, bottom = zr.top - tr.top + text.scrollTop + 10;
             var ln = node("div", "wf-link");
-            ln.style.left = (ar.left - tr.left - 14) + "px";
+            ln.style.left = (ar.left - tr.left - 10) + "px";
             ln.style.top = top + "px";
             ln.style.height = Math.max(0, bottom - top) + "px";
             text.appendChild(ln);

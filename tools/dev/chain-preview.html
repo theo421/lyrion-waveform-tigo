@@ -31,7 +31,7 @@ const CHAIN = { player:{name:"DENON-3312 [UPnP]", id:"bb:bb:cd:24:65:26", model_
 // #airplay: the AirPlay bridge (ALAC); #native: a player without a bridge (no receiver)
 if (/airplay/.test(location.hash)) { CHAIN.bridge = { type:"airplay", friendly_name:"Denon AVR-3312", alac_encode:"1", volume_mode:"2" }; CHAIN.player.name = "DENON-AVR-3312"; }
 // #scen1..#scen6: situations for comparing the bitrates and "Je hoort" (no warnings)
-{ const m = /scen(\d+)/.exec(location.hash), dsp = { on:1, rg:1, rg_mode:3, preamp:0, balance:0, fir:"RoomEQ.wav", roomeq:1, fir_strength:100, peq:0, loudness:0 };
+{ const m = /scen(\d+)/.exec(location.hash), dsp = { on:1, rg:1, rg_mode:3, rg_applied:-6.2, rg_from:"album", preamp:0, balance:0, fir:"RoomEQ.wav", roomeq:1, fir_strength:100, peq:0, loudness:0 };
   const denon = { type:"upnp", friendly_name:"DENON:[AVR-3312]", mode:"flc,r:44100,s:24,flow", volume_on_play:"1" };
   const touch = { name:"Werkkamer", id:"00:04:20:23:da:5d", model_name:"Squeezebox Touch", max_rate:96000, volume:40, dvc:1 };
   const S = {
@@ -92,11 +92,14 @@ function lmsCommand(p, cmd) {
   return Promise.resolve({ data:{ result:{} } });
 }
 </script>
-<script src="../../src/Waveform/HTML/EN/plugins/Waveform/material/waveform-material.js"></script>
+<script>document.write('<script src="../../src/Waveform/HTML/EN/plugins/Waveform/material/waveform-material.js?' + Date.now() + '"><\/script>');    // never a cached copy</script>
 <script>
 { const z = /sep=([\d.]+)/.exec(location.hash), st = document.createElement("style");    // to compare: &sep=.3 (the dots' size in em), &still (no pulse)
   st.textContent = (z ? ".wf-sep { width: " + z[1] + "em !important; height: " + z[1] + "em !important; }" : "") + (/still/.test(location.hash) ? ".wf-out-head::after { display: none !important; }" : "")
-    + (/old/.test(location.hash) ? ".wf-sep { display: inline !important; background: none !important; font-size: inherit !important; }" : "");    // &old: the plain "·"
+    + (/old/.test(location.hash) ? ".wf-sep { display: inline !important; background: none !important; font-size: inherit !important; }" : "")    // &old: the plain "·"
+    // &orange: an orange theme (is a lossy step still to be told apart?); &stillshot: the pulse held, for a screenshot
+    + (/orange/.test(location.hash) ? ":root { --primary-color:#ff9800 !important; --active-color:#ff9800 !important; --accent-color:#ff9800 !important; --highlight-rgb:255,152,0 !important; }" : "")
+    + (/stillshot/.test(location.hash) ? ".wf-step-icon::after { animation: none !important; transform: scale(1.9); opacity: .25; }" : "");
   document.head.appendChild(st); }
 setTimeout(() => {
   if (location.hash == "#material") { document.getElementById("mat").style.display = ""; document.getElementById("matov").style.display = ""; return; }

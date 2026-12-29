@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'src' / 'Waveform'
 NAME = 'WaveformTigo'
 TITLE = 'Waveform Tigo'
-TIGO_REVISION = 51    # the fourth part of the version, after the upstream version
+TIGO_REVISION = 52    # the fourth part of the version, after the upstream version
 TEXT_SUFFIXES = {'.pm', '.txt', '.html', '.js', '.xml', '.css', '.md', '.py', '.t'}
 
 
