@@ -88,6 +88,9 @@ const np = { $options:{name:"lms-now-playing"}, playerStatus:{ isplaying:1, curr
   $children:[], $store:{ state:{ player:{ id:"bb:bb:cd:24:65:26" } } } };
 var app = { $children:[np] };
 function lmsCommand(p, cmd) {
+  // &tick: as on the server, the seconds of the measured bitrate go up with every answer (not shown); a mark on the first dialog: #wf-kept when it stays
+  if (cmd[1] == "chain" && /tick/.test(location.hash)) { const x = JSON.parse(JSON.stringify(CHAIN)); x.stream.measured_secs = Math.round(performance.now() / 1000);
+    setTimeout(() => { const d = document.querySelector(".wf-chain-dialog"); if (d && !window.wfMarked) { d.id = "wf-kept"; window.wfMarked = 1; } }, 50); return Promise.resolve({ data:{ result:{ chain: x } } }); }
   if (cmd[1] == "chain") return Promise.resolve({ data:{ result:{ chain: JSON.parse(JSON.stringify(CHAIN)) } } });
   if (cmd[1] == "display") return Promise.resolve({ data:{ result:{ chain:1, browsedr:0, queuedr:0, display: /skyline/.test(location.hash) ? "bottom" : /stereo/.test(location.hash) ? "stereo" : "wave", color:"theme", hoverdb:1, usestereo:1,
     layers: /peak/.test(location.hash) ? "peakrms" : "rms" } } });

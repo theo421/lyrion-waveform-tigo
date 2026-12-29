@@ -205,7 +205,7 @@
     var curDuration = 0;       // its length in seconds (the time in the tooltip)
     var tipEl = null, tipTimer = null;
     var menuEl = null, menuTheme = "theme--dark";    // the menu of the DR value
-    var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark", chainShown = null;
+    var chainData = null, chainKey = null, chainAsked = 0, chainBusy = false, chainEl = null, chainTheme = "theme--dark", chainShown = null, chainSig = null;
     var queueDr = {};          // track id -> DR (null: none)
     var albumDr = {};          // album id -> album DR (null: none, or not every track measured)
     var queueAsked = 0, queueBusy = false;
@@ -637,9 +637,9 @@
             ".wf-step { position: relative; display: flex; gap: 22px; }" +
             ".wf-step:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 21px; bottom: 4px; width: 2px;" +
             " background: rgba(128,128,128,.3); }" +
-            ".wf-step.wf-last::after { bottom: auto; height: var(--wf-tail, 0); }" +
+            ".wf-step.wf-last::after { bottom: auto; height: calc(var(--wf-tail, 6px) - 6px); }" +    // (up to the dot, not through it: a ring stays empty)
             // ... at "you hear", with a dot as the steps' in its color (a ring when it is lossy)
-            ".wf-step.wf-last::before { content: ''; position: absolute; left: 0; top: calc(15px + var(--wf-tail, 0px)); width: 12px; height: 12px; border-radius: 50%;" +
+            ".wf-step.wf-last::before { content: ''; position: absolute; z-index: 1; left: 0; top: calc(15px + var(--wf-tail, 0px)); width: 12px; height: 12px; border-radius: 50%;" +
             " box-sizing: border-box; background: currentColor; }" +
             ".wf-step.wf-last.wf-hear-lossy::before { background: transparent; border: 3px solid currentColor; }" +
             ".wf-step-icon { flex: 0 0 12px; height: 12px; margin-top: 5px; position: relative; border-radius: 50%; box-sizing: border-box;" +
@@ -1941,9 +1941,6 @@
         }
         chainShown = shown;
         var oldText = old && old.querySelector(".v-card__text"), scrolled = old ? [old.scrollTop || 0, (oldText && oldText.scrollTop) || 0] : null;
-        while (content.firstChild) {
-            content.removeChild(content.firstChild);
-        }
         var c = chainData, C = T.chain;
         var dlg = node("div", "v-dialog v-dialog--active v-dialog--scrollable wf-chain-dialog");
         dlg.style.width = "640px";
@@ -2045,7 +2042,7 @@
         card.appendChild(text);
         // a line from Lyrion's settings to the step that applies them, with a dot at both ends (drawn when laid out)
         text.style.position = "relative";
-        setTimeout(function () {
+        var drawLinks = function () {
             // the line of the last step ends at "you hear", with a dot
             var last = text.querySelector(".wf-last"), hr = last && last.querySelector(".wf-hear .wf-heard-icon");
             if (hr) {    // (at its first line: the headphones)
@@ -2069,17 +2066,28 @@
                 dt.style.top = (m.getBoundingClientRect().top - tr.top + text.scrollTop + 7) + "px";
                 text.appendChild(dt);
             });
-        }, 0);
+        };
         var actions = node("div", "v-card__actions");
         actions.appendChild(node("div", "spacer"));
         actions.appendChild(button(C.close, closeChain));
         card.appendChild(actions);
         dlg.appendChild(card);
+        // the same on screen (only something that is not shown changed, as the seconds of the bitrate measured): the old one
+        // stays, so nothing flickers and the pulses go on
+        var sig = card.innerHTML;
+        if (old && sig == chainSig) {
+            return;
+        }
+        chainSig = sig;
+        while (content.firstChild) {
+            content.removeChild(content.firstChild);
+        }
         content.appendChild(dlg);
         if (scrolled) {
             dlg.scrollTop = scrolled[0];
             text.scrollTop = scrolled[1];
         }
+        drawLinks();    // when laid out, at once (not a moment later: then it flashed)
     }
 
     // the level in dB under the mouse or finger (also over Material's own bar)
