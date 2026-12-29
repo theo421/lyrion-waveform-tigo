@@ -149,6 +149,11 @@ my $hal = pack 'H*', join '', split ' ', q{
 my ($hu, $hg) = $C->can('prevTrack')->($hal);
 like $hu, qr{^file:///music/various%20artists/.*river\.mp3\z}, 'engine file on hal: the URL';
 is sprintf('%.2f', $hg), '-4.67', 'engine file on hal: the gain';
+# what the engine applied, kept per player; its URL is in small letters, Lyrion's is not (hal, 29 Dec 2026)
+$C->can('_engineKeep')->('bb:bb:cd:24:65:26', 'file:///music/the%20chet%20baker%20quintet/106%20-%20chabootie.flac', -7.4);
+$C->can('_engineKeep')->('bb:bb:cd:24:65:26', 'file:///music/the%20chet%20baker%20quintet/107%20-%20carpisie%27s%20groove.flac', -6.9);
+is $C->can('engineGain')->('BB:BB:CD:24:65:26', 'file:///music/The%20Chet%20Baker%20Quintet/106%20-%20Chabootie.flac'), -7.4, 'engine gain: the playing track, while the engine is at the next one, in other letters';
+is $C->can('engineGain')->('bb:bb:cd:24:65:26', 'file:///music/other.flac'), undef, 'engine gain: a track it did not do';
 is $C->can('gainFrom')->(-6.2, -6.2, 'album', {}, {}), 'album', 'applied gain: as worked out';
 is $C->can('gainFrom')->(-7.2, -6.2, 'album', { track_gain => -7.2, album_gain => -6.2 }, {}), 'track', 'applied gain: the engine chose the track gain';
 is $C->can('gainFrom')->(-6, -7.2, 'track', {}, { rg_fixed => -6 }), 'fixed', 'applied gain: its fixed gain';

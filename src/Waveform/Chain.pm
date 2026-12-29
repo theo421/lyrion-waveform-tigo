@@ -274,10 +274,17 @@ sub engineSeen {
 	my $file = File::Spec->catfile(Slim::Utils::Prefs::dir(), 'SqueezeDSP', 'Temp', "previous_track_$c.gob");
 	return unless -s $file;
 	my ($url, $gain) = prevTrack(_slurp($file));
-	return unless defined $url;
+	_engineKeep($id, $url, $gain) if defined $url;
+	return;
+}
+
+# _engineKeep($id, $url, $gain): keeps what the engine applied to a track, the URL in small letters (the engine writes
+# it so: "file:///music/the%20chet%20baker..." where Lyrion has "The%20Chet%20Baker")
+sub _engineKeep {
+	my ($id, $url, $gain) = @_;
 	my $seen = $ENGINE{ lc $id } ||= [];
-	@$seen = grep { $_->[0] ne $url } @$seen;
-	push @$seen, [ $url, $gain ];
+	@$seen = grep { $_->[0] ne lc $url } @$seen;
+	push @$seen, [ lc $url, $gain ];
 	shift @$seen while @$seen > 8;
 	return;
 }
@@ -286,7 +293,7 @@ sub engineSeen {
 sub engineGain {
 	my ($id, @urls) = @_;
 	for my $e (reverse @{ $ENGINE{ lc $id } || [] }) {
-		return $e->[1] if grep { defined $_ && $_ eq $e->[0] } @urls;
+		return $e->[1] if grep { defined $_ && lc $_ eq $e->[0] } @urls;
 	}
 	return undef;
 }
