@@ -1523,8 +1523,7 @@
     }
 
     // Material Icons (Material Skin loads the font): status and the steps of the chain
-    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd", heard: "\ue310", gets: "\ue890",
-        file: "\ue030", lms: "\ue875", dsp: "\ue429", player: "\ue32d", airplay: "\ue055", upnp: "\ue8be", amp: "\ue049" };
+    var ICONS = { ok: "\ue86c", info: "\ue88e", warn: "\ue002", error: "\ue000", close: "\ue5cd", heard: "\ue310", gets: "\ue890" };
 
     // in the format line: outlined, as Material's own mark there (transcoding)
     var LINE_ICONS = { ok: "\ue92d", info: "\ue88f", warn: "\uf083", error: "\ue001" };
@@ -1749,7 +1748,6 @@
             bk.lossy = bk.lossy || ("file" == bk.key ? !!LOSSY[f.format] : "lms" == bk.key ? !through && !!s.transcoded && !!LOSSY[s.format] : "dsp" == bk.key && !!LOSSY[s.format]);
             bk.level = level[bk.key] || "ok";
             bk.warnings = (c.warnings || []).filter(function (w) { return blockOf(w) == bk.key; });
-            bk.icon = "bridge" == bk.key ? ICONS[b && "airplay" == b.type ? "airplay" : "upnp"] : "device" == bk.key ? ICONS.player : ICONS[bk.key];
         });
         if (blocks.length > 1) {
             var last = blocks[blocks.length - 1], br = blocks.filter(function (bk) { return "bridge" == bk.key; })[0];
