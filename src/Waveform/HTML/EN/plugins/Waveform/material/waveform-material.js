@@ -635,9 +635,9 @@
             ".wf-step-head { display: flex; align-items: center; gap: 6px; }" +
             ".wf-chain-divider { margin: 0 0 16px; }" +
             ".wf-step { position: relative; display: flex; gap: 22px; }" +
-            ".wf-step:not(:last-child)::after { content: ''; position: absolute; left: 5px; top: 21px; bottom: 4px; width: 2px;" +
+            ".wf-step:not(:last-child)::after, .wf-step.wf-last::after { content: ''; position: absolute; left: 5px; top: 21px; bottom: 4px; width: 2px;" +
             " background: rgba(128,128,128,.3); }" +
-            ".wf-step.wf-last::after { bottom: auto; height: calc(var(--wf-tail, 6px) - 6px); }" +    // (up to the dot, not through it: a ring stays empty)
+            ".wf-step.wf-last::after { bottom: auto; height: calc(var(--wf-tail, 10px) - 10px); }" +    // (to just above the dot, as between the steps)
             // ... at "you hear", with a dot as the steps' in its color (a ring when it is lossy)
             ".wf-step.wf-last::before { content: ''; position: absolute; z-index: 1; left: 0; top: calc(15px + var(--wf-tail, 0px)); width: 12px; height: 12px; border-radius: 50%;" +
             " box-sizing: border-box; background: currentColor; }" +
@@ -1688,8 +1688,10 @@
             // (only a fixed output is shown; digital volume in a player is the usual case and harmless)
             // the physical player (dimmed), then as processing what it applies of Lyrion's settings, with the values
             var la = lmsAfter(c), fixed = "0" == "" + p.dvc ? C.fixedVol.replace("{amp}", (a && a.name) || C.ampWord) : null;
+            // a volume that changes nothing (100%) goes with what the player gets, as a bridge's
+            var pVol = !fixed && !la.digital && undefined != p.volume && null !== p.volume ? C.volume.toLowerCase() + "\u00a0" + Math.abs(Math.round(+p.volume)) + "%" : null;
             blocks.push({ key: "player", title: C.blocks.player, lines: [p.name, p.model_name || p.model, p.max_rate ? C.max + " " + fmtRate(p.max_rate) : null, fixed, syncLine],
-                dim: true, out: la.ops.length ? [la.ops.join(" \u00b7 ")] : null, linkTo: la.ops.length ? "out" : null });
+                dim: true, out: la.ops.length ? [la.ops.join(" \u00b7 ")] : null, linkTo: la.ops.length ? "out" : pVol ? "gets" : null, volGets: pVol });
         }
         if (b) {
             var devName = (a && a.name) || b.friendly_name || b.name || C.blocks.device;
@@ -1750,7 +1752,7 @@
             bk.warnings = (c.warnings || []).filter(function (w) { return blockOf(w) == bk.key; });
         });
         if (blocks.length > 1) {
-            var last = blocks[blocks.length - 1], br = blocks.filter(function (bk) { return "bridge" == bk.key; })[0];
+            var last = blocks[blocks.length - 1], br = blocks.filter(function (bk) { return bk.volGets; })[0];
             last.heard = heard(c);
             if (last.heard && br && br.volGets) {
                 last.heard.gets += " \u00b7 " + br.volGets;

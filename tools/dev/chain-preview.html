@@ -48,7 +48,9 @@ if (/airplay/.test(location.hash)) { CHAIN.bridge = { type:"airplay", friendly_n
           dsp:{ on:"1", rg:"1", rg_mode:"3", preamp:"0", balance:"0", fir:"RoomEQ.wav", roomeq:"1", fir_strength:"100", peq:"0", loudness:"0", width:"0", delay:"0" }, bridge:denon },
     11: { file:{format:"flc", rate:44100, bits:16, bitrate:852000, dr:10}, stream:{format:"flc", bits:16, bits_dsp:24, transcoded:1}, route:"squeezedsp",
           dsp:{ ...dsp, balance:3 }, bridge:denon },
-    9: { file:{format:"flc", rate:44100, bits:16, bitrate:904000, dr:10}, stream:{format:"flc", rate:44100, bits:16, bitrate:904000, transcoded:0}, route:"native", player:touch, lms:{ rg_mode:3, rg_applied:-6.2 } } };
+    9: { file:{format:"flc", rate:44100, bits:16, bitrate:904000, dr:10}, stream:{format:"flc", rate:44100, bits:16, bitrate:904000, transcoded:0}, route:"native", player:touch, lms:{ rg_mode:3, rg_applied:-6.2 } },
+    // the Werkkamer (Touch) through SqueezeDSP at 100% (30 Dec 2026)
+    12: { file:{format:"flc", rate:44100, bits:16, bitrate:927000, dr:9}, stream:{format:"flc", rate:44100, bits:16, bits_dsp:24, transcoded:1}, route:"squeezedsp", dsp, player:{ ...touch, volume:100 } } };
   if (m && S[m[1]]) { const x = S[m[1]]; Object.assign(CHAIN, { file:x.file, stream:x.stream, route:x.route, dsp: x.dsp || {}, warnings:[], lms: x.lms || {rg_mode:0} });
     if (x.bridge) { CHAIN.bridge = x.bridge; } else { delete CHAIN.bridge; delete CHAIN.amp; CHAIN.player = x.player; }
     if (!x.dsp) delete CHAIN.dsp; } }
